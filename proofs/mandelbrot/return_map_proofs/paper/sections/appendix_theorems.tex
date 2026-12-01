@@ -1,0 +1,99 @@
+\onecolumn
+\section{Complete Traceability of Machine-Checked Theorems}
+\label{app:theorems}
+
+\Cref{tab:all_theorems} maps all \textbf{53 individually audited Lean~4 theorems and lemmas} supporting the 11 main theorems (\cref{thm:rm}--\cref{thm:at}) in \cref{sec:design} (28 in Tier~1 and 25 across Blocks~A--D, out of 149 public \texttt{theorem} declarations in \rmproofs) to \rffultra's C++20 implementations.
+Because the table tracks fine-grained C++ traceability, it includes both primary algebraic/analytic theorems and smaller structural invariants or guard lemmas (\eg\ \leanid{bRem\_step\_identity}, \leanid{pulledMPA\_level\_guard}).
+Every row passed \texttt{lean\_verify} (\texttt{scan\_source = true}) and live \texttt{\#print axioms} under Lean~\texttt{v4.37.0-rc1} and Mathlib with \texttt{trust: "standard"}, \texttt{non\_standard\_axioms: []}, and \texttt{warnings: []}; the remaining 96 internal supporting lemmas compile cleanly under \texttt{lake build} (4{,}387 jobs, zero errors, zero Mathlib linter warnings, zero \texttt{sorry}; non-fatal Lean~4.37 \texttt{module}-import migration notices only) with $\NN, \QQ, \RR$ non-vacuity checks in \texttt{Audit.lean}.
+
+\begingroup
+\scriptsize
+\renewcommand{\arraystretch}{0.86}
+\setlength{\LTpre}{2pt}
+\setlength{\LTpost}{0pt}
+\begin{longtable}{@{}rllll@{}}
+  \caption{Complete Lean~4 traceability table (53 individually audited theorems and lemmas backing Theorems~3.1--3.11, standard axioms only).}
+  \label{tab:all_theorems} \\
+  \toprule
+  \textbf{\#} & \textbf{Paper} & \textbf{Lean Module (Line)} & \textbf{Audited Lean Decl.\ (\texttt{RmProofs.*})} & \textbf{C++ Implementation Target} \\
+  \midrule
+  \endfirsthead
+  \toprule
+  \textbf{\#} & \textbf{Paper} & \textbf{Lean Module (Line)} & \textbf{Audited Lean Decl.\ (\texttt{RmProofs.*})} & \textbf{C++ Implementation Target} \\
+  \midrule
+  \endhead
+  \midrule
+  \multicolumn{5}{r}{\textit{Continued on next page}} \\
+  \endfoot
+  \bottomrule
+  \endlastfoot
+  \multicolumn{5}{@{}l}{\textbf{Tier 1: Return-Map Series Skip Core (28 Audited Theorems \& Lemmas)}} \\
+  \midrule
+   1 & Thm.~3.1 & \texttt{ReturnMap.lean} (L127) & \leanid{eval\_rmPoly\_sq} & \texttt{MB2ReferenceGenerator.hpp} (\texttt{35f5c27}) \\
+   2 & Thm.~3.1 & \texttt{ReturnMap.lean} (L149) & \leanid{orbitA\_returnMap} & \texttt{MB2ReferenceGenerator.hpp} (\texttt{35f5c27}) \\
+   3 & Thm.~3.1 & \texttt{ReturnMap.lean} (L160) & \leanid{orbitB\_returnMap\_decomp} & \texttt{MB2ReferenceGenerator.hpp} (\texttt{94006d9}) \\
+   4 & Thm.~3.1 & \texttt{ReturnMap.lean} (L183) & \leanid{truncRmAux\_eq} & \texttt{MB2ReferenceGenerator.hpp} (\texttt{35f5c27}) \\
+   5 & Thm.~3.1 & \texttt{ReturnMap.lean} (L194) & \leanid{truncBRemAux\_eq} & \texttt{MB2ReferenceGenerator.hpp} (\texttt{94006d9}) \\
+   6 & Thm.~3.1 & \texttt{ReturnMap.lean} (L221) & \leanid{hasDerivAt\_mbOrbit\_returnMap} & Analytic bridge ($\CC, \RR$) \\
+   7 & Thm.~3.2 & \texttt{ReturnMap.lean} (L277) & \leanid{paMerge\_assoc} & \texttt{PAGenerator.h} / \texttt{MPATable.hpp} \\
+   8 & Thm.~3.2 & \texttt{ReturnMap.lean} (L289) & \leanid{mpaA\_eq\_div} & \texttt{MB2ReferenceGenerator.hpp} (\texttt{6a9e225}) \\
+   9 & Thm.~3.2 & \texttt{ReturnMap.lean} (L294) & \leanid{mpaB\_eq\_div} & \texttt{MB2ReferenceGenerator.hpp} (\texttt{6a9e225}) \\
+  10 & Thm.~3.2 & \texttt{ReturnMap.lean} (L324) & \leanid{srpc\_mpaA\_norm\_error} & \texttt{MB2ReferenceGenerator.hpp} (\texttt{6a9e225}) \\
+  11 & Thm.~3.2 & \texttt{ReturnMap.lean} (L330) & \leanid{srpc\_mpaB\_norm\_error} & \texttt{MB2ReferenceGenerator.hpp} (\texttt{6a9e225}) \\
+  12 & Thm.~3.3 & \texttt{ParallelJetAndPromotion.lean} (L81) & \leanid{chunkPoly\_comp\_add} & \texttt{MB2ReferenceGenerator.hpp} (\texttt{2d52d2e}) \\
+  13 & Thm.~3.3 & \texttt{ParallelJetAndPromotion.lean} (L94) & \leanid{chunkBRem\_comp\_add} & \texttt{MB2ReferenceGenerator.hpp} (\texttt{2d52d2e}) \\
+  14 & Thm.~3.3 & \texttt{ParallelJetAndPromotion.lean} (L133) & \leanid{trunc\_chunkPoly\_comp\_add} & \texttt{MB2ReferenceGenerator.hpp} (\texttt{2d52d2e}) \\
+  15 & Thm.~3.3 & \texttt{ParallelJetAndPromotion.lean} (L149) & \leanid{trunc\_two\_chunkBRem\_comp\_add} & \texttt{MB2ReferenceGenerator.hpp} (\texttt{2d52d2e}) \\
+  16 & Thm.~3.4 & \texttt{ParallelJetAndPromotion.lean} (L242) & \leanid{rmPoly\_mul\_succ} & \texttt{MB2ReferenceGenerator.hpp} (\texttt{e652d72}) \\
+  17 & Thm.~3.4 & \texttt{ParallelJetAndPromotion.lean} (L268) & \leanid{promoteJetAux\_eq} & \texttt{MB2ReferenceGenerator.hpp} (\texttt{e652d72}) \\
+  18 & Thm.~3.4 & \texttt{ParallelJetAndPromotion.lean} (L319) & \leanid{bRemPoly\_mul\_succ} & \texttt{MB2ReferenceGenerator.hpp} (\texttt{e652d72}) \\
+  19 & Thm.~3.4 & \texttt{ParallelJetAndPromotion.lean} (L340) & \leanid{sum\_choose\_two\_derivative\_eq\_half\_deriv3} & \texttt{MB2ReferenceGenerator.hpp} (\texttt{e652d72}) \\
+  20 & Thm.~3.4 & \texttt{ParallelJetAndPromotion.lean} (L380) & \leanid{trunc\_two\_promote\_bRem\_step} & \texttt{MB2ReferenceGenerator.hpp} (\texttt{e652d72}) \\
+  21 & Thm.~3.5 & \texttt{SeriesCompose.lean} (L40) & \leanid{coeff\_sq\_symmetric} & \texttt{series\_compose.hpp} (\texttt{e652d72}) \\
+  22 & Thm.~3.5 & \texttt{SeriesCompose.lean} (L240) & \leanid{karatsuba\_trunc\_mul\_eq} & \texttt{series\_compose.hpp} (\texttt{e652d72}) \\
+  23 & Thm.~3.5 & \texttt{SeriesCompose.lean} (L347) & \leanid{hornerComposeMod\_eq} & \texttt{series\_compose.hpp} (\texttt{e652d72}) \\
+  24 & Thm.~3.5 & \texttt{SeriesCompose.lean} (L420) & \leanid{bkBabyPow\_eq} & \texttt{series\_compose.hpp} (\texttt{e652d72}) \\
+  25 & Thm.~3.5 & \texttt{SeriesCompose.lean} (L523) & \leanid{bkComposeMod\_eq} & \texttt{series\_compose.hpp} (\texttt{e652d72}) \\
+  26 & Thm.~3.6 & \texttt{InteriorReconstruction.lean} (L49) & \leanid{l0PerturbDelta\_add\_ref} & \texttt{MB2ReferenceGenerator.hpp} (\texttt{emitInterior}) \\
+  27 & Thm.~3.6 & \texttt{InteriorReconstruction.lean} (L168) & \leanid{eval\_sub\_eval\_eq\_mul\_diffRatio} & \texttt{MB2ReferenceGenerator.hpp} (\texttt{diffRatio}) \\
+  28 & Thm.~3.6 & \texttt{InteriorReconstruction.lean} (L189) & \leanid{macroDelta\_add\_ref} & \texttt{MB2ReferenceGenerator.hpp} (\texttt{emitInterior}) \\
+  \midrule
+  \multicolumn{5}{@{}l}{\textbf{Block B: Return-Map Tier-2 Runtime Safety Guards (5 Audited Theorems \& Lemmas)}} \\
+  \midrule
+  29 & Thm.~3.7 & \texttt{SafetyGuards.lean} (L46) & \leanid{innerFpgBound\_prevents\_termination} & \texttt{MB2ReferenceGenerator.hpp} (L1953) \\
+  30 & Thm.~3.7 & \texttt{SafetyGuards.lean} (L115) & \leanid{srpc\_direct\_rel\_dev\_bound} & \texttt{MB2ReferenceGenerator.hpp} (L1871) \\
+  31 & Thm.~3.7 & \texttt{SafetyGuards.lean} (L151) & \leanid{bRem\_step\_identity} & \texttt{MB2ReferenceGenerator.hpp} (L2081) \\
+  32 & Thm.~3.7 & \texttt{SafetyGuards.lean} (L158) & \leanid{bRem\_linear\_decomp} & \texttt{MB2ReferenceGenerator.hpp} (L2088) \\
+  33 & Thm.~3.7 & \texttt{SafetyGuards.lean} (L171) & \leanid{jump\_crossing\_bounds} & \texttt{MB2ReferenceGenerator.hpp} (L2079--2105) \\
+  \midrule
+  \multicolumn{5}{@{}l}{\textbf{Block A: Logarithmic SRPC Compression and MPA Merge (7 Audited Theorems \& Lemmas)}} \\
+  \midrule
+  34 & Thm.~3.8 & \texttt{MPACompression.lean} (L197) & \leanid{pullFast\_eq\_pullLinear} & \texttt{SRPCUtils::pull} (\texttt{2d52d2e}) \\
+  35 & Thm.~3.8 & \texttt{MPACompression.lean} (L248) & \leanid{generateCompressionInfo\_eq\_linear} & \texttt{MPAInfo::generateCompressionInfo} (\texttt{2d52d2e}) \\
+  36 & Thm.~3.8 & \texttt{MPACompression.lean} (L287) & \leanid{upperBoundStart\_spec} & \texttt{SRPCUtils::rebase} (\texttt{2d52d2e}) \\
+  37 & Thm.~3.8 & \texttt{MPACompression.lean} (L340) & \leanid{rebaseLoop\_not\_in\_unit} & \texttt{SRPCUtils::rebase} (\texttt{2d52d2e}) \\
+  38 & Thm.~3.9 & \texttt{MPACompression.lean} (L399) & \leanid{paMerge\_affine\_compose} & \texttt{PAGenerator::merge} (\texttt{2d52d2e}) \\
+  39 & Thm.~3.9 & \texttt{MPACompression.lean} (L411) & \leanid{paMerge\_radius\_sound} & \texttt{PAGenerator::merge} (\texttt{2d52d2e}) \\
+  40 & Thm.~3.9 & \texttt{MPACompression.lean} (L444) & \leanid{pulledMPA\_level\_guard} & \texttt{MPAInfo.cpp} / \texttt{MPATable.hpp} (\texttt{e652d72}) \\
+  \midrule
+  \multicolumn{5}{@{}l}{\textbf{Block C: Return-Map Minibrot Locator (6 Audited Theorems \& Lemmas)}} \\
+  \midrule
+  41 & Thm.~3.10 & \texttt{MinibrotLocator.lean} (L39) & \leanid{hasDerivAt\_mbOrbit\_param} & \texttt{MB2Locator.cpp} (\texttt{5c55229}) \\
+  42 & Thm.~3.10 & \texttt{MinibrotLocator.lean} (L61) & \leanid{locator\_returnMap\_eval\_agrees} & \texttt{MB2Locator::tryLocatorJump} (\texttt{5c55229}) \\
+  43 & Thm.~3.10 & \texttt{MinibrotLocator.lean} (L82) & \leanid{newton\_step\_scale\_invariance} & \texttt{MB2Locator::scaledDivByDD} (\texttt{5c55229}) \\
+  44 & Thm.~3.10 & \texttt{MinibrotLocator.lean} (L88) & \leanid{newton\_step\_linear\_exact} & \texttt{MB2Locator::locateWithReturnMap} (\texttt{5c55229}) \\
+  45 & Thm.~3.10 & \texttt{MinibrotLocator.lean} (L96) & \leanid{secant\_step\_scale\_invariance} & \texttt{MB2Locator::scaledSecantQuotient} (\texttt{5c55229}) \\
+  46 & Thm.~3.10 & \texttt{MinibrotLocator.lean} (L106) & \leanid{secant\_step\_linear\_exact} & \texttt{MB2Locator::locateWithReturnMap} (\texttt{5c55229}) \\
+  \midrule
+  \multicolumn{5}{@{}l}{\textbf{Block D: MPA-Coupled Approximation Transform (7 Audited Theorems \& Lemmas)}} \\
+  \midrule
+  47 & Thm.~3.11 & \texttt{ApproximationTransform.lean} (L50) & \leanid{at\_full\_period\_map\_from\_mpa} & \texttt{ATInfo.hpp} (L170--173, \texttt{1dd95c7}) \\
+  48 & Thm.~3.11 & \texttt{ApproximationTransform.lean} (L64) & \leanid{at\_conjugacy\_step} & \texttt{ATInfo.hpp} (L180--187, \texttt{1dd95c7}) \\
+  49 & Thm.~3.11 & \texttt{ApproximationTransform.lean} (L72) & \leanid{at\_conjugacy\_iter} & \texttt{ATInfo.hpp} / \texttt{vk\_iterate*.comp} \\
+  50 & Thm.~3.11 & \texttt{ApproximationTransform.lean} (L90) & \leanid{at\_recover\_iter} & \texttt{ATInfo::initializePixel} (L331--356) \\
+  51 & Thm.~3.11 & \texttt{ApproximationTransform.lean} (L97) & \leanid{at\_invZCoeff\_complex} & \texttt{ATInfo.hpp} (L186) \\
+  52 & Thm.~3.11 & \texttt{ApproximationTransform.lean} (L116) & \leanid{at\_radius\_absorption\_sound} & \texttt{ATInfo.hpp} (L153--168) \\
+  53 & Thm.~3.11 & \texttt{ApproximationTransform.lean} (L146) & \leanid{at\_escape\_radius\_equiv} & \texttt{ATInfo.hpp} (L193, L321/L343) \\
+\end{longtable}
+\endgroup
+\twocolumn

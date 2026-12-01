@@ -1,0 +1,44 @@
+\section{Related Work}
+\label{sec:related}
+
+We organize prior work into four methodological categories and summarize key differences in \cref{tab:related}.
+
+\para{Perturbation Theory and Series Approximation (SA)}
+Martin~\cite{martin2013superfractalthing} introduced perturbation theory and Taylor Series Approximation (SA) for deep Mandelbrot rendering, enabling hardware floating-point pixel iteration around a single high-precision reference orbit.
+Heiland-Allen~\cite{heilandallen2021deepzoom} systematically analyzed perturbation error bounds, ball-method period detection, and glitch mitigation, while Yu~\cite{zhuoranImagina} introduced dynamic orbit rebasing to eliminate secondary reference passes.
+Traditional SA skips only the \emph{initial} segment of pixel orbits and cannot accelerate the arbitrary-precision reference orbit itself.
+In contrast, \rffultra's Return-Map Series Skip exploits the periodic $u = z^2$ return structure to skip \emph{repeated} full-period cycles during reference generation and minibrot location, backed by parallel chunk jets and Brent--Kung hierarchical promotion (\cref{thm:rm,thm:jet,thm:promo,thm:compose}).
+
+\para{Bivariate Linear Approximation (BLA) vs.\ Multi-Periodic Approximation (MPA)}
+Imagina~\cite{zhuoranImagina} and Fraktaler-3~\cite{heilandallen2021deepzoom} accelerate pixel perturbation via Bivariate Linear Approximation (BLA), merging adjacent iterations into a binary skip tree whose validity radii depend on per-iteration magnitudes $\norm{Z_n}$.
+Merutilm's \rffbase~\cite{merutilmRff2} pioneered \emph{Multi-Periodic Approximation (MPA)} and SRPC (alongside Sensitivity-Tapered Multiple Shooting for minibrot location and an algorithmic design for Hierarchical Nested Reference Estimation), deriving skip levels directly from the reference orbit's periodic structure and shrinking reference/table memory from tens of gigabytes to a few megabytes.
+\rffultra builds directly on \rffbase's MPA and SRPC formats unchanged, accelerating compressed-index translation from $O(U)$ to provably equivalent $O(\log U)$ binary search via \rffbase's \texttt{recoverIndex} invariant (\cref{thm:srpc_log}), extracting exact $O(1)$ MPA entries during return-map jumps (\cref{thm:mpa_extract}), and proving validity-radius soundness for parallel prefix merging (\cref{thm:pa_merge}).
+
+\para{Approximation Transform (AT) and GPU Fractal Execution}
+Yu's Imagina~\cite{zhuoranImagina} introduced the Approximation Transform to collapse periodic perturbation cycles into native Mandelbrot iterations $w_{k+1} = w_k^2 + c_w$, and Renzelmann's FractalShark~\cite{renzelmannFractalShark} adapted AT alongside CUDA kernels and high-precision feature finders.
+For irregular GPU workloads, Aila and Laine~\cite{aila2009understanding} and Tzeng~\etal~\cite{tzeng2010task} pioneered persistent threads and dynamic work refill.
+\rffultra directly credits Imagina and FractalShark for AT conjugacy, while contributing the exact \texttt{PERTURBATION\_REQ = 2} boundary-step absorption from \rffbase's MPA tables and machine-checked conjugacy, inverse-recovery, and escape-radius proofs (\cref{thm:at}), integrated with \rffultra's desktop Vulkan compute kernels (\texttt{float}/\texttt{fex}/\texttt{double}/\texttt{dex}).
+
+\para{Machine-Checked Verification of Numerical Algorithms}
+Formal libraries such as Flocq~\cite{boldo2011flocq} and VCFloat2~\cite{appel2024vcfloat2} verify IEEE-754 floating-point error bounds in Coq, while Lean~4~\cite{demoura2021lean4} and Mathlib~\cite{mathlib2020} provide a modern foundation for algebraic and analytic formalization.
+To our knowledge, \rffultra is the first deep-zoom fractal perturbation engine whose core return-map algebra, Karatsuba/Brent--Kung series composition, logarithmic compression indexing, scaled root-finding, safety guards, and MPA-to-AT coupling are mechanically verified end-to-end in Lean~4.
+Combining our exact algebraic proofs with mechanized floating-point rounding proofs (\`{a} la Flocq/VCFloat2) is a natural next step.
+
+\begin{table*}[t]
+  \caption{Qualitative comparison of deep-zoom Mandelbrot rendering systems across algorithmic, compression, GPU, and formal-verification dimensions.}
+  \label{tab:related}
+  \centering
+  \scriptsize
+  \setlength{\tabcolsep}{3.5pt}
+  \begin{tabularx}{\textwidth}{@{}lXXXXXXc@{}}
+    \toprule
+    \textbf{System} & \textbf{Ref.\ Orbit Skip} & \textbf{Approx.\ Table} & \textbf{SRPC Indexing} & \textbf{Locator Skip} & \textbf{AT Coupling} & \textbf{Vulkan Compute} & \textbf{Lean~4} \\
+    \midrule
+    SuperFractalThing~\cite{martin2013superfractalthing} & Standard GMP & SA (Initial) & --- & --- & --- & No & No \\
+    Imagina~\cite{zhuoranImagina} & Standard GMP & BLA (Tree) & --- & Standard & BLA$\to$AT & No & No \\
+    FractalShark~\cite{renzelmannFractalShark} & MT / NTT Ref. & BLA (Tree) & --- & Perturb / LA & BLA$\to$AT & No (CUDA) & No \\
+    \rffbase~\cite{merutilmRff2} & Standard GMP & MPA (Periodic, orig.) & SRPC ($O(U)$ Linear) & STMS (Multi-Shoot) & --- & Vulkan (FP32/\texttt{fex}/FP64) & No \\
+    \textbf{\rffultra (Ours)} & \textbf{Return-Map + BK} & \textbf{MPA + Exact Jump} & \textbf{SRPC ($O(\log U)$ Bin.)} & \textbf{RM Scaled N/S} & \textbf{MPA$\to$AT ($O(1)$)} & \textbf{Vulkan (FP32--FP64/\texttt{dex}, CLI)} & \textbf{11 Main (53 aud.)} \\
+    \bottomrule
+  \end{tabularx}
+\end{table*}

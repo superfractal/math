@@ -1,0 +1,108 @@
+% Vector pgfplots Figure 3: End-to-End Runtime Comparison (Log Scale, Ocean Dusk palette)
+% Data source: data/e1_ref_ablation.csv, data/e4_gpu_e2e_at.csv (RTX 5060 Ti 1280x720, Ryzen 7 9700X)
+\begin{figure*}[t]
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+  ybar=2.5pt,
+  width=\textwidth,
+  height=4.7cm,
+  ymode=log,
+  ymin=40,
+  ymax=20000000,
+  bar width=11pt,
+  enlarge x limits=0.11,
+  ylabel={End-to-End Time (ms, log scale)},
+  ylabel style={font=\footnotesize},
+  xtick=data,
+  xticklabels={
+    {\texttt{15-mini}\\(W1, FP64)},
+    {\texttt{16-mini}\\(W1, FP64)},
+    {\texttt{38-AT}\\(W1, FP64)},
+    {\texttt{30-iter}\\(W3, FP32)},
+    {\texttt{37-period\_6e10}$^{\dagger}$\\(W3, FP32)},
+    {\texttt{05-deep}\\(W4, FP32)},
+    {\texttt{34-ssss}\\(W4, FP32)}
+  },
+  xticklabel style={align=center, font=\scriptsize, yshift=-1pt},
+  ytick={100, 1000, 10000, 100000, 1000000, 10000000},
+  yticklabels={$10^2$, $10^3$, $10^4$, $10^5$, $10^6$, $10^7$},
+  yticklabel style={font=\scriptsize},
+  ymajorgrids=true,
+  grid style={dashed, gray!25},
+  axis lines*=left,
+  legend style={
+    at={(0.5,1.03)},
+    anchor=south,
+    legend columns=3,
+    draw=none,
+    fill=none,
+    font=\footnotesize,
+    /tikz/every even column/.append style={column sep=10pt}
+  },
+  nodes near coords style={font=\tiny, color=oceanDeep, yshift=1pt},
+]
+
+% Baseline: Sequential GMP Ref + O(U) MPA + AT OFF
+\addplot+[
+  ybar,
+  fill=oceanDeep!35,
+  draw=oceanDeep,
+  line width=0.6pt,
+] coordinates {
+  (0, 249)
+  (1, 414)
+  (2, 1666)
+  (3, 322)
+  (4, 6938516)
+  (5, 296)
+  (6, 146)
+};
+
+% RFF_Ultra (RM + O(log U) MPA, AT OFF)
+\addplot+[
+  ybar,
+  fill=oceanTeal!75,
+  draw=oceanTeal!80!black,
+  line width=0.6pt,
+] coordinates {
+  (0, 256)
+  (1, 424)
+  (2, 1517)
+  (3, 200)
+  (4, 1591)
+  (5, 261)
+  (6, 152)
+};
+
+% RFF_Ultra Full (RM + O(log U) MPA + AT ON)
+\addplot+[
+  ybar,
+  fill=oceanCoral!85,
+  draw=oceanCoral!80!black,
+  line width=0.6pt,
+] coordinates {
+  (0, 182)
+  (1, 355)
+  (2, 382)
+  (3, 218)
+  (4, 1538)
+  (5, 261)
+  (6, 152)
+};
+
+% Speedup annotations above RFF_Ultra Full bars
+\node[font=\tiny\bfseries, color=oceanCoral, anchor=south] at (axis cs:0.22, 195) {1.37$\times$};
+\node[font=\tiny\bfseries, color=oceanCoral, anchor=south] at (axis cs:1.22, 380) {1.17$\times$};
+\node[font=\tiny\bfseries, color=oceanCoral, anchor=south] at (axis cs:2.22, 415) {4.36$\times$};
+\node[font=\tiny\bfseries, color=oceanCoral, anchor=south] at (axis cs:3.22, 235) {1.48$\times$};
+\node[font=\tiny\bfseries, color=oceanCoral, anchor=south] at (axis cs:4.22, 1750) {$\approx$4{,}510$\times^{\dagger}$};
+\node[font=\tiny\bfseries, color=oceanCoral, anchor=south] at (axis cs:5.22, 285) {1.13$\times$};
+\node[font=\tiny, color=oceanDeep, anchor=south] at (axis cs:6.22, 165) {0.96$\times$};
+
+\legend{{Baseline (Seq.\ GMP, $O(U)$ MPA, AT OFF)}, {\rffultra (RM + $O(\log U)$, AT OFF)}, {\rffultra Full (RM + $O(\log U)$ + AT ON)}}
+\end{axis}
+\end{tikzpicture}
+\caption{End-to-end wall-clock runtime (reference orbit + MPA table + $1280{\times}720$ RTX~5060~Ti Vulkan render + \texttt{.rfm} output; medians of $R{=}3\text{--}5$ warmed trials) across representative W1--W4 locations. $^{\dagger}$For \texttt{37-period\_6e10} ($p{=}6.12{\times}10^{10}$), the sequential GMP baseline bar reflects the measured $8.83{\times}10^{6}$~iter/s throughput over 15\,s projected to $p$ ($\approx 6{,}937$\,s $+$ $1.11$\,s $O(U)$ MPA $+$ $0.41$\,s GPU), whereas \rffultra finishes end-to-end in \textbf{1.54\,s}. On \texttt{38-AT} (FP64), combining Return-Map reference skipping ($2.93\times$) and AT GPU rendering ($4.86\times$) cuts end-to-end runtime by \textbf{4.36$\times$} ($1{,}666 \to 382$\,ms); on non-nested/non-AT \texttt{34-ssss}, automatic deactivation keeps overhead within 4\%.}
+\label{fig:e2e}
+\end{figure*}

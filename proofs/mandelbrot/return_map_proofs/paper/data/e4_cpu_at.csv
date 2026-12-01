@@ -1,0 +1,9 @@
+stratum,loc,runs,cpu_noat_px_ms,cpu_noat_px_iqr,cpu_at_px_ms,cpu_at_px_iqr,cpu_at_speedup,sha_equal,interior_agree_pct,median_abs_diff
+W1,11-mini-p128-1e13.rfl,3,201.0,3.5,203.0,2.0,0.99,False,99.987847,0.002619847
+W1,12-mini-p448-1e34.rfl,3,204.0,6.0,201.0,5.5,1.015,False,100.0,9.094947e-10
+W1,13-mini-p2066-1e97.rfl,3,204.0,2.0,203.0,1.5,1.005,False,100.0,1.273293e-10
+W1,14-mini-p4796-1e296.rfl,3,202.0,0.5,203.0,1.5,0.995,False,100.0,4.365575e-11
+W1,15-mini-p14416-1e1001.rfl,3,205.0,2.0,205.0,2.0,1.0,False,100.0,7.566996e-09
+W1,38-AT.rfl,3,3450.0,57.0,405.0,16.5,8.519,False,93.358941,12259290.0
+W4,01-seahorse-1e6.rfl,3,206.0,5.0,202.0,1.0,1.02,True,100.0,0.0
+W4,03-deep-6.6e43.rfl,3,202.0,2.0,204.0,2.5,0.99,True,100.0,0.0

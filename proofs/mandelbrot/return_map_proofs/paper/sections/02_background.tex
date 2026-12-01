@@ -1,0 +1,55 @@
+\section{Background and Motivation}
+\label{sec:background}
+
+We first review \rffbase's core algorithms~\cite{merutilmRff2}---whose period-structured MPA, FPG, and SRPC architecture directly enables our extensions---before presenting the empirical observations that guide \rffultra's design.
+
+\subsection{Perturbation Theory, FPG, MPA, and SRPC}
+\label{sec:background:terms}
+
+\para{Perturbation Theory and Rebasing}
+Let $f_c(z) = z^2 + c$ and let $\mborbit{c}{z}{n}$ denote its $n$-fold iterate with $\mborbit{c}{z}{0} = z$.
+For a reference center $c \in \CC$, the \emph{critical reference orbit} is $Z_n = \mborbit{c}{0}{n}$, computed once in arbitrary precision via GMP~\cite{granlund2023gmp}.
+For any nearby pixel $c + \Delta c$, writing its orbit as $Z_n + \Delta z_n$ yields the perturbation recurrence~\cite{martin2013superfractalthing}:
+\begin{equation}
+  \label{eq:perturb}
+  \Delta z_{n+1} = 2 Z_n \Delta z_n + \Delta z_n^2 + \Delta c, \qquad \Delta z_0 = 0.
+\end{equation}
+When $\norm{Z_n + \Delta z_n} < \norm{\Delta z_n}$, catastrophic cancellation can corrupt $\Delta z_n$.
+\emph{Orbit rebasing}~\cite{zhuoranImagina,heilandallen2021deepzoom} avoids glitches without secondary reference orbits by replacing $\Delta z_n \leftarrow Z_n + \Delta z_n$ and resetting the reference index $n \leftarrow 0$.
+Beyond IEEE-754 \texttt{double} exponent range ($\approx 10^{-308}$), \rffultra represents deltas in extended-exponent floating point (\texttt{fex} with 24-bit mantissa, or \texttt{dex} with 53-bit FP64 mantissa and a separate 64-bit integer exponent).
+
+\para{Fast-Period-Guessing (FPG)}
+To determine the maximal relevant period of a viewport automatically, \rffbase tracks the parameter derivative along the reference orbit:
+\begin{equation}
+  \label{eq:fpg}
+  B_{n+1} = 2 Z_n B_n + 1, \qquad B_0 = 0,
+\end{equation}
+together with the spatial derivative $A_{n+1} = 2 Z_n A_n$ ($A_0 = 1$).
+Given the maximum pixel offset $\Delta c_{\max}$ across the viewport, an interior return near $Z_n \approx 0$ triggers period detection once the first-order heuristic stopping inequality $\norm{2 Z_n B_n + 1}\,\Delta c_{\max} > \norm{Z_n}^2$ is met (squaring $\norm{Z_n}$ so reference orbits outside the Mandelbrot set also halt cleanly once first-order parameter sensitivity overtakes proximity to zero).
+
+\para{Multi-Periodic Approximation (MPA $\neq$ BLA)}
+Linear approximation tables accelerate \eqref{eq:perturb} by skipping $l$ iterations via $\Delta z_{n+l} \approx a\,\Delta z_n + b\,\Delta c$ whenever $\norm{\Delta z_n}$ lies within a validity radius $r$.
+Crucially, \rffbase's \textbf{Multi-Periodic Approximation (MPA)}~\cite{merutilmRff2} is \emph{not} Bivariate Linear Approximation (BLA)~\cite{zhuoranImagina,heilandallen2021deepzoom}.
+Whereas BLA builds a binary merge tree over per-iteration validity radii derived from local reference magnitudes $\norm{Z_n}$, MPA derives variable skip levels directly from the reference orbit's \emph{periodic structure}, jumping straight between periodic minima.
+In \rffbase, an MPA entry for period $p \ge 2$ skips $p - 2$ iterations from index $r = 1$ to $r = p - 1$ (\texttt{MPAUtils::PERTURBATION\_REQ = 2}), leaving the quadratic step at $r = 0$ ($\Delta z_1 = z_0^2 + \Delta c$) and the final step at $r = p - 1$ ($\Delta z_p = 2 Z_{p-1}\Delta z_{p-1} + \Delta z_{p-1}^2 + \Delta c$) to standard perturbation so that jumping never lands directly on a near-zero periodic point where subtraction causes cancellation.
+
+\para{Segment-based Recursive Pattern-approximate Compression (SRPC)}
+When a deep orbit traverses many near-periodic cycles of length $p$, long segments $[s_i, e_i]$ closely replicate the prefix $[1, e_i - s_i + 1]$ within a compression tolerance $\tau$.
+SRPC~\cite{merutilmRff2} records a sorted list of disjoint compression units $u_i = (\text{start}_i, \text{end}_i, \text{recoverIndex}_i)$ and stores only the uncompressed prefix points and pulled MPA levels, shrinking memory requirements from gigabytes to megabytes on long-period locations.
+
+\subsection{Empirical Motivation}
+\label{sec:background:motivation}
+
+Analyzing deep-zoom workloads across our stratified benchmark suite (\cref{sec:eval:setup}) reveals three scaling opportunities that directly shape \rffultra's extensions:
+
+\para{Observation O1 (Sequential Reference Cost)}
+In deep and long-period locations (\eg \texttt{17-mini-\allowbreak p137396-1e10003}, \texttt{25-path-1e10000}, \texttt{26-path-\allowbreak 1e30000}, and \texttt{37-period\_\allowbreak 6e10}), the reference orbit spends 96.5\%--99.9\% of host CPU setup time in strictly sequential GMP multiplications, and on nested long-period orbits ($p = 6.12 \times 10^{10}$) sequential iteration becomes multi-hour prohibitive ($\approx 1.93$\,h at $8.83 \times 10^{6}$\,iter/s).
+\emph{Insight:} Evaluating a truncated return-map polynomial $G_p(z^2)$ built in parallel across chunks replaces $p$ multiprecision steps per cycle with a single low-degree polynomial evaluation (\cref{sec:design:rm,sec:design:jet}).
+
+\para{Observation O2 ($O(N \cdot U)$ Compressed MPA Scaling)}
+On long-period scenes with heavy SRPC compression (\eg \texttt{37-period\_6e10} at $U = 23{,}063\text{--}23{,}066$ pulled MPA compression units and up to $23{,}188$ reference SRPC units), \rffbase's SRPC keeps table memory compact ($\approx 80$\,MB instead of terabytes) while scanning all $U$ units inside \texttt{SRPCUtils::pull}, \texttt{rebase}, and \texttt{generateCompressionInfo} consumes 51.6\%--90.9\% of post-RM host CPU setup time (1.11--10.43\,s), dwarfing actual arithmetic.
+\emph{Insight:} Exploiting the cumulative removal invariant already stored in \rffbase's \texttt{recoverIndex} field reduces every index translation from $O(U)$ to $O(\log U)$ with zero format change (\cref{sec:design:srpc}).
+
+\para{Observation O3 (GPU Memory-Traffic and Extended-Exponent Overhead)}
+Profiling on our desktop NVIDIA RTX~5060~Ti at $1280 \times 720$ (\cref{sec:eval:ablation}) confirms that even with \texttt{DEVICE\_LOCAL} VRAM placement and active-pixel compaction, dense high-period minibrot views (\eg \texttt{38-AT}, $p = 1.34 \times 10^{6}$) spend 1{,}435--4{,}660\,ms per FP64 frame performing MPA lookups and perturbation steps, whereas collapsing full cycles into register-resident AT iterations cuts frame time by $3.31\times$--$4.86\times$ on GPU (and $4.78\times$--$8.52\times$ on 16-thread CPU).
+\emph{Insight:} Formally coupling \rffbase's $(p{-}2)$-step MPA table to AT unlocks native register-only iteration across all four desktop Vulkan compute precisions (\texttt{float}, \texttt{fex}, \texttt{double}, \texttt{dex}) without building a second approximation table (\cref{sec:design:at}).

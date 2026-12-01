@@ -1,0 +1,90 @@
+% Vector pgfplots Figure 5: Scalability Analysis (SRPC U scaling + Parallel Jet Thread Scaling)
+% Data source: data/e2_srpc_scaling.csv, data/e1_thread_scaling.csv
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}
+
+% --- Top Panel (a): SRPC compress latency vs U (log-log) ---
+\begin{axis}[
+  name=s1,
+  width=\columnwidth,
+  height=3.85cm,
+  xmode=log,
+  ymode=log,
+  xmin=12,
+  xmax=32000,
+  ymin=4,
+  ymax=25000,
+  title={\footnotesize\bfseries (a) SRPC Lookup Latency vs.\ Compression Units $U$},
+  title style={yshift=-4pt},
+  xlabel={SRPC Compression Unit Count $U$ (log scale)},
+  ylabel={ns / lookup (log)},
+  xlabel style={font=\scriptsize},
+  ylabel style={font=\scriptsize},
+  xtick={16, 64, 256, 1024, 4096, 16384},
+  xticklabels={$16$, $64$, $256$, $1024$, $4096$, $16384$},
+  xticklabel style={font=\tiny},
+  ytick={10, 100, 1000, 10000},
+  yticklabels={$10^1$, $10^2$, $10^3$, $10^4$},
+  yticklabel style={font=\tiny},
+  grid=major,
+  grid style={dashed, gray!25},
+  axis lines*=left,
+  legend style={at={(0.03,0.97)}, anchor=north west, draw=none, fill=white, fill opacity=0.88, font=\tiny, row sep=-1pt},
+]
+% O(U) Linear scan (measured from e2_srpc_scaling.csv)
+\addplot+[color=oceanDeep, mark=square*, mark size=1.6pt, line width=1.1pt] coordinates {
+  (16, 8.84) (32, 19.63) (64, 38.57) (128, 71.19) (256, 132.32) (512, 295.48)
+  (1024, 469.73) (2048, 1112.28) (4096, 2139.89) (8192, 4162.87) (16384, 8524.85) (23066, 11102.47)
+};
+% O(log U) Binary search (measured from e2_srpc_scaling.csv)
+\addplot+[color=oceanCoral, mark=*, mark size=1.7pt, line width=1.2pt] coordinates {
+  (16, 6.45) (32, 7.79) (64, 9.30) (128, 10.45) (256, 12.96) (512, 28.39)
+  (1024, 46.34) (2048, 53.76) (4096, 63.57) (8192, 72.44) (16384, 78.69) (23066, 80.27)
+};
+\draw[<->, color=oceanTeal, line width=0.8pt] (axis cs:23066, 95) -- node[left, font=\tiny\bfseries, color=oceanTeal]{138.3$\times$} (axis cs:23066, 9500);
+\legend{$O(U)$ Linear (slope $0.98$), $O(\log U)$ Binary (slope $0.25$ at $U{\ge}512$)}
+\end{axis}
+
+% --- Bottom Panel (b): Parallel Chunk Jet Thread Scaling on 37-period_6e10 ---
+\begin{axis}[
+  name=s2,
+  at={(s1.south)},
+  anchor=north,
+  yshift=-1.45cm,
+  width=\columnwidth,
+  height=3.45cm,
+  xmin=0.5,
+  xmax=16.8,
+  ymin=0,
+  ymax=4.0,
+  title={\footnotesize\bfseries (b) Parallel Chunk Jet Thread Scaling (\texttt{37-period\_6e10})},
+  title style={yshift=-4pt},
+  xlabel={CPU Threads (AMD Ryzen 7 9700X, 8C/16T)},
+  ylabel={Speedup vs.\ 1T},
+  xlabel style={font=\scriptsize},
+  ylabel style={font=\scriptsize},
+  xtick={1, 2, 4, 8, 16},
+  xticklabel style={font=\tiny},
+  ytick={1, 2, 3, 4},
+  yticklabels={$1\times$, $2\times$, $3\times$, $4\times$},
+  yticklabel style={font=\tiny},
+  grid=major,
+  grid style={dashed, gray!25},
+  axis lines*=left,
+  legend style={at={(0.03,0.97)}, anchor=north west, draw=none, fill=white, fill opacity=0.88, font=\tiny, row sep=-1pt},
+]
+\addplot+[color=oceanCoral, mark=*, mark size=2pt, line width=1.2pt] coordinates {
+  (1, 1.00) (2, 1.27) (4, 2.00) (8, 2.71) (16, 3.37)
+};
+\addplot+[color=oceanTeal, dashed, mark=none, line width=0.9pt] coordinates {
+  (1, 1.00) (2, 1.48) (4, 2.26) (8, 3.05) (16, 3.71)
+};
+\node[font=\tiny\bfseries, color=oceanCoral, anchor=north east] at (axis cs:16.2, 3.18) {3.37$\times$ (0.99\,s)};
+\legend{Measured Parallel Jet, Amdahl Fit ($f_{\mathrm{par}} \approx 0.78$)}
+\end{axis}
+
+\end{tikzpicture}
+\caption{Scalability analysis (medians across $R{=}5\text{--}9$ runs). (a)~On real nested SRPC compression units from \texttt{37-period\_6e10} ($4{,}096$ queries per point, 100\% exact match across $49{,}152$ queries), upstream linear \texttt{compress} exhibits slope $0.977$ ($O(U)$) whereas binary-search \texttt{pull}/\texttt{rebase} exhibits sub-linear slope $0.247$ for $U{\ge}512$, reaching \textbf{138.3$\times$} at $U{=}23{,}066$; (b)~parallel chunk jet composition on \texttt{37-period\_6e10} scales to \textbf{3.37$\times$} across 8 cores / 16 threads (matching an Amdahl parallel fraction $f_{\mathrm{par}}{\approx}0.78$, with the remaining sequential fraction spent in GMP jump evaluation and SRPC emission).}
+\label{fig:scalability}
+\end{figure}

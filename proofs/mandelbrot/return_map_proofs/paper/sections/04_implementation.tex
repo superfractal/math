@@ -1,0 +1,75 @@
+\section{Implementation and Formal Verification}
+\label{sec:implementation}
+
+\subsection{The \rffultra Prototype}
+\label{sec:impl:cpp}
+
+\rffultra extends \rffbase~\cite{merutilmRff2} in C++20 using GMP~6.3~\cite{granlund2023gmp} for arbitrary-precision reference arithmetic and Vulkan~1.1+ compute shaders for parallel pixel perturbation on desktop GPUs (via both the interactive GUI and the \rffheadless CLI).
+\Cref{tab:impl_loc} summarizes the core implementation modules addressed in this paper.
+
+\begin{table}[t]
+  \caption{Core C++20/Vulkan modules implementing \cref{sec:design} in \rffultra and their verified Lean~4 counterparts in \rmproofs.}
+  \label{tab:impl_loc}
+  \centering
+  \footnotesize
+  \begin{tabular}{@{}lrr@{}}
+    \toprule
+    \textbf{Component / File} & \textbf{Lines} & \textbf{Thms.} \\
+    \midrule
+    \multicolumn{3}{@{}l}{\textit{C++20 Host \& CLI Engine (\rffultra)}} \\
+    \texttt{MB2ReferenceGenerator.hpp} (Return-Map, Guards) & 2{,}322 & --- \\
+    \texttt{MB2Locator.cpp} (Return-Map Locator) & 2{,}241 & --- \\
+    \texttt{HeadlessMain.cpp} (\rffheadless CLI, \texttt{.rfr}/\texttt{.rfm}) & 1{,}336 & --- \\
+    \texttt{MPATable.hpp} (Parallel Prefix MPA Tables) & 1{,}222 & --- \\
+    \texttt{dd\_dex.hpp} (106-bit EFT Double-Word) & 422 & --- \\
+    \texttt{series\_compose.hpp} (Karatsuba, Brent--Kung) & 365 & --- \\
+    \texttt{ATInfo.hpp} (MPA-Coupled AT Builder) & 364 & --- \\
+    \texttt{SRPCUtils.hpp} / \texttt{MPAInfo.cpp} / \texttt{PAGenerator.h} & 746 & --- \\
+    \midrule
+    \multicolumn{3}{@{}l}{\textit{Lean~4 Machine-Checked Proofs (\rmproofs)}} \\
+    \texttt{Trunc.lean} (Truncated Polynomial Ring Algebra) & 572 & 53 \\
+    \texttt{ReturnMap.lean} (Thms.~3.1 \& 3.2: Return Map, MPA) & 338 & 26 \\
+    \texttt{ParallelJetAndPromotion.lean} (Thms.~3.3 \& 3.4) & 451 & 21 \\
+    \texttt{InteriorReconstruction.lean} (Thm.~3.6: DiffRatio) & 217 & 8 \\
+    \texttt{SeriesCompose.lean} (Thm.~3.5: Karatsuba, BK) & 584 & 12 \\
+    \texttt{MPACompression.lean} (Thms.~3.8 \& 3.9: Block~A) & 450 & 11 \\
+    \texttt{SafetyGuards.lean} (Thm.~3.7: Block~B) & 210 & 5 \\
+    \texttt{MinibrotLocator.lean} (Thm.~3.10: Block~C) & 124 & 6 \\
+    \texttt{ApproximationTransform.lean} (Thm.~3.11: Block~D) & 154 & 7 \\
+    \texttt{Audit.lean} + \texttt{Basic.lean} (Non-Vacuity Checks) & 178 & 0$^{\ast}$ \\
+    \midrule
+    \textbf{Total Lean~4 Proof Artifact} & \textbf{3{,}278} & \textbf{149} \\
+    \bottomrule
+  \end{tabular}
+  \vspace{2pt}
+  {\scriptsize $^{\ast}$\texttt{Audit.lean} also contains 1 private helper theorem (\leanid{sampleSRPCUnits\_valid}) and 17 concrete \texttt{example} checks.}
+\end{table}
+
+\para{Key Engineering Decisions}
+Four low-level engineering choices preserve numerical accuracy and cross-platform reproducibility:
+\begin{itemize}
+  \item \textbf{106-bit EFT Arithmetic (\texttt{dd\_dex.hpp}):}
+  During CPU-side FP64 MPA table generation, \rffultra accumulates linear perturbation products in extended-exponent 106-bit double-word arithmetic built on Knuth's TwoSum~\cite{knuth1997taocp2}, Dekker's QuickTwoSum~\cite{dekker1971floating}, FMA-based TwoProd (explicitly guarded via \texttt{\#pragma clang fp reassociate(off) contract(off)} and GCC function attributes so \texttt{-ffast-math} cannot fold error-free transforms), and the tight error bounds of Joldes~\etal~\cite{joldes2017tight}.
+  \item \textbf{Windowless CLI Vulkan \& Reusable References (\texttt{.rfr}):}
+  We extend \texttt{vulkan-helper} with a windowless Vulkan compute path requiring neither GLFW nor \texttt{VK\_KHR\_swapchain}, allowing \rffheadless to drive automated, scripted benchmarking and batch rendering on desktop GPUs without window-system overhead. Reference orbits serialize to reusable \texttt{.rfr} files while preserving byte-compatible \texttt{.rfl}, \texttt{.rfs}, and \texttt{.rfsm} exchange with upstream \rffbase (and backwards-compatible reading of legacy v0--v5 \texttt{.rfm} maps alongside a 128-bit double-double v6 \texttt{.rfm} format that avoids 64-bit \texttt{double} iteration truncation above $2^{53}$).
+  \item \textbf{GPU Memory Hierarchy and Persistent Threads:}
+  Compressed references, pulled MPA tables, and AT parameters reside in \texttt{DEVICE\_LOCAL} VRAM with radius-first lookup and register-cached reference points. All four compute kernels (\texttt{float}, \texttt{fex}, \texttt{double}, \texttt{dex}) employ persistent worker pools with intra-warp dynamic work refill~\cite{aila2009understanding,tzeng2010task} and specialization-constant SRPC dispatch.
+  \item \textbf{Strict Scope Isolation:}
+  Experimental features outside our formal model---specifically GPU Tile-Local Series Approximation (commit \texttt{77325cf}), post-reference Minibrot Period Prediction (\texttt{94ca2b9}), and heuristic build/promotion triggers---are disabled throughout our evaluation.
+\end{itemize}
+
+\subsection{Lean~4 Formalization and Trust Boundary}
+\label{sec:impl:lean}
+
+All proofs in \rmproofs use Lean~\texttt{v4.37.0-rc1}~\cite{demoura2021lean4} and Mathlib~\cite{mathlib2020} with \leanid{relaxedAutoImplicit = false} and Mathlib's standard linter set.
+A full \texttt{lake build} compiles 4{,}387 jobs with zero errors, zero Mathlib linter warnings, and zero \texttt{sorry} placeholders (emitting only non-fatal Lean~4.37 \texttt{module}-system import migration notices on legacy non-\texttt{module} files).
+All 53 audited Lean~4 theorems and lemmas backing Theorems~3.1--3.11 (\cref{app:theorems}) pass automated axiom and source inspection (\texttt{lean\_verify} and live \texttt{\#print axioms}), depending strictly on Lean's three standard foundations (\texttt{propext}, \texttt{Classical.choice}, \texttt{Quot.sound}), with zero non-standard axioms.
+These 53 audited entries combine primary algebraic and analytic theorems with structural invariants and guard lemmas (such as \leanid{bRem\_step\_identity} and \leanid{pulledMPA\_level\_guard}) that directly discharge C++ preconditions.
+Furthermore, \texttt{Audit.lean} instantiates representative theorems across concrete $\NN$, $\QQ$, and $\RR$ examples to rule out vacuous hypotheses.
+
+\para{Explicit Trust Base and Limitations}
+To maintain calibrated scope, we state clearly what \rmproofs does and does not verify:
+\begin{enumerate}
+  \item \emph{Verified:} Exact algebraic identities over arbitrary commutative rings and fields; analytic derivatives over nontrivially normed fields ($\RR, \CC$); natural-number index equivalence and loop termination for SRPC binary search; and assumption-explicit Euclidean norm inequalities for MPA merge, AT radius absorption, and Tier-2 safety guards.
+  \item \emph{Not Verified by Lean:} IEEE-754 floating-point rounding in C++/GLSL, GMP limb arithmetic, Vulkan shader memory visibility, correspondence between C++ control flow and Lean definitions, and the constant-factor norm gap between Lean's multiplicative Euclidean norm ($\norm{\cdot}_2$) and upstream \rffbase's fast Chebyshev norm (\texttt{.max()} = $\max(\abs{\Re}, \abs{\Im})$, within $\sqrt{2}$ per complex factor) used in \texttt{PAGenerator}, \texttt{ATInfo}, and \texttt{MB2ReferenceGenerator}. We bridge these empirical layers via bit-exact SHA-256 and error-envelope testing in \cref{sec:eval:accuracy}.
+\end{enumerate}

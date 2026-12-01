@@ -1,0 +1,53 @@
+\section{Introduction}
+\label{sec:intro}
+
+Deep-zoom exploration of the Mandelbrot set $z_{n+1} = z_n^2 + c$ serves as a demanding stress test for arbitrary-precision arithmetic, high-throughput GPU compute, and rigorous numerical software.
+At magnifications between $10^{100}$ and $10^{30{,}000}$, evaluating every pixel in arbitrary precision using libraries such as GMP~\cite{granlund2023gmp} is computationally prohibitive.
+Perturbation theory~\cite{martin2013superfractalthing}, combined with orbit rebasing~\cite{heilandallen2021deepzoom,zhuoranImagina} and the period-aware Multi-Periodic Approximation (MPA), Fast-Period-Guessing (FPG), and Segment-based Recursive Pattern-approximate Compression (SRPC) architecture introduced by Merutilm's \rffbase~\cite{merutilmRff2}, avoids per-pixel multiprecision arithmetic by expressing pixel orbits as low-precision deltas around a single high-precision reference orbit while keeping memory usage in the megabyte range.
+This division of labor maps naturally to modern desktop workstations: a multi-core CPU computes the arbitrary-precision reference orbit and approximation tables once (optionally serialized to a reusable \texttt{.rfr} file), while a Vulkan compute GPU renders millions of pixels in parallel across \texttt{float}, \texttt{fex}, \texttt{double}, and \texttt{dex} precisions, either interactively or via our reproducible \rffheadless CLI.
+
+Building directly on \rffbase's foundation, pushing magnifications into the $10^{10{,}000}$--$10^{30{,}000}$ regime and minibrot periods into the millions and beyond raises five concrete scaling and formal-verification challenges (\textbf{C1--C5}):
+
+\begin{itemize}
+  \item[\textbf{C1:}] \textbf{Parallelizing arbitrary-precision reference generation.}
+  Iterating $Z_{n+1} = Z_n^2 + c$ carries an inherent loop-carried dependency. Near deep minibrots of period $p$, the reference orbit repeatedly revisits the neighborhood of the critical point $z = 0$, executing millions of expensive GMP multiplications sequentially even when multi-core CPU parallelism is available.
+
+  \item[\textbf{C2:}] \textbf{Scaling compressed MPA construction to large SRPC unit counts.}
+  \rffbase's SRPC~\cite{merutilmRff2} dramatically reduces RAM and VRAM usage by collapsing self-similar orbit intervals into a compact list of $U$ compression units.
+  When long-period or ultra-deep locations produce large unit counts $U$, translating uncompressed indices into compressed positions (\texttt{pull} and \texttt{rebase}) via linear scans over all $U$ units scales as $O(N \cdot U)$ across an orbit of length $N$; fortunately, \rffbase's existing \texttt{recoverIndex} field already encodes the cumulative invariant needed for $O(\log U)$ lookup.
+
+  \item[\textbf{C3:}] \textbf{Formally verifying runtime skip guards and error envelopes.}
+  Skipping interior iterations of a reference orbit via truncated series risks missing an interior FPG termination event, introducing unbounded relative error during direct SRPC emission, or invalidating derivative upper bounds across jump boundaries unless backed by machine-checked sufficient conditions rather than empirical margins alone.
+
+  \item[\textbf{C4:}] \textbf{Accelerating and stabilizing deep minibrot location.}
+  Refining a minibrot nucleus ($f_c^{[p]}(0) = 0$) via Newton or secant methods repeats $p$-step multiprecision evaluations of $(Z_p, dZ_p/dc)$ on every iteration, and unscaled division of extended-exponent (\texttt{dex}) numbers risks intermediate exponent overflow or cancellation.
+
+  \item[\textbf{C5:}] \textbf{Coupling period-structured MPA to the Approximation Transform (AT).}
+  The Approximation Transform introduced in Imagina~\cite{zhuoranImagina} and adapted in FractalShark~\cite{renzelmannFractalShark} collapses an entire periodic cycle into a single native floating-point Mandelbrot step $w_{k+1} = w_k^2 + c_w$.
+  Because \rffbase's MPA table cleanly separates the nonlinear cycle boundary steps $r = 0$ and $r = p - 1$ from the linear interior (\texttt{PERTURBATION\_REQ = 2}), coupling MPA directly to AT requires exact algebraic absorption of both boundary steps and a provably sound absorbed validity radius.
+\end{itemize}
+
+\para{Key Insight and Thesis}
+Our central observation is that near the critical point $z = 0$, the $p$-step Mandelbrot return map $f_c^{[p]}(z) = G_p(z^2)$ factors strictly through $u = z^2$ as a low-degree polynomial jet, and its companion parameter-derivative remainder $B_{\mathrm{rem}}(u)$ closes under the same truncated polynomial algebra.
+This single algebraic structure unifies parallel chunk jet construction, Brent--Kung hierarchical promotion ($G_p \to G_{mp}$), divided-difference interior reconstruction, exact $O(1)$ MPA coefficient extraction, and fast minibrot location; paired with cumulative-invariant binary search over \rffbase's SRPC units and boundary-absorbed AT conjugacy, every algebraic identity, complexity-reducing equivalence, and safety guard can be machine-checked in Lean~4~\cite{demoura2021lean4,mathlib2020}.
+Consequently, \rffultra extends \rffbase to deliver substantially faster end-to-end deep-zoom rendering and minibrot location on desktop CPU and Vulkan GPU workflows while backing its core mathematical transformations with machine-checked proofs.
+
+\para{Contributions}
+This paper addresses \textbf{C1--C5} through five tightly coupled contributions (explicitly excluding unverified experimental heuristics such as GPU Tile-Local Series Approximation and post-reference period prediction, which remain outside our formal scope):
+
+\begin{enumerate}
+  \item \textbf{Return-Map Series Skip with Parallel Jet Composition and Hierarchical Promotion (\cref{sec:design:rm,sec:design:jet}, addressing C1):}
+  We formalize the exact return-map polynomial $G_p(u)$, parameter-derivative decomposition $B_{n+p}$, parallel chunk jet composition, Karatsuba~\cite{karatsuba1962multiplication} and Brent--Kung~\cite{brent1978fast} series promotion, divided-difference interior reconstruction, and exact $(p{-}2)$-step MPA coefficient extraction (\cref{thm:rm,thm:jet,thm:promo,thm:mpa_extract,thm:interior,thm:compose}).
+
+  \item \textbf{Logarithmic SRPC/MPA Compression and Merge Soundness (\cref{sec:design:srpc}, addressing C2):}
+  We prove that replacing linear $O(U)$ scans in \texttt{SRPCUtils::pull} and \texttt{generateCompressionInfo} with binary search over \rffbase's cumulative \texttt{recoverIndex} invariant yields bit-identical indices in $O(\log U)$ time, prove termination and disjoint-output soundness of binary-search \texttt{rebase}, and prove validity-radius soundness of parallel prefix \texttt{PAGenerator::merge} (\cref{thm:srpc_log,thm:pa_merge}).
+
+  \item \textbf{Formal Sufficient Conditions for Tier-2 Safety Guards (\cref{sec:design:guards}, addressing C3):}
+  We establish assumption-explicit sufficient conditions proving that the runtime checks \texttt{innerFpgBound} $\le 0.5$, direct SRPC relative deviation $< \tau$, and factor-2 jump-crossing derivative updates prevent missed FPG termination and bound coordinate-wise error (\cref{thm:guards}).
+
+  \item \textbf{Analytically Verified Return-Map Minibrot Locator (\cref{sec:design:locator}, addressing C4):}
+  Over any nontrivially normed field $K$ (including $\CC$), we prove exact agreement between the FPG recurrence and the analytic derivative $\frac{d}{dc} f_c^{[p]}(0)$, return-map jump invariance, and scale invariance / linear-basin exactness of scaled Newton and secant steps (\cref{thm:locator}).
+
+  \item \textbf{MPA-Coupled AT Derivation, Prototype Implementation, and Evaluation (\cref{sec:design:at,sec:implementation,sec:evaluation}, addressing C5):}
+  Building on AT~\cite{zhuoranImagina,renzelmannFractalShark}, we prove exact boundary-step absorption, $k$-step conjugacy, complex inverse recovery, validity-radius absorption, and escape-radius equivalence for \rffbase's \texttt{PERTURBATION\_REQ = 2} MPA tables (\cref{thm:at}). We implement the full stack in C++20/Vulkan (\rffultra), formalize 11 main theorems via 53 individually audited Lean~4 theorems and lemmas (\rmproofs, 149 public theorem declarations, 0~\texttt{sorry}, standard axioms only), and evaluate all components across a stratified 37-location benchmark suite on desktop CPU and Vulkan GPU hardware.
+\end{enumerate}

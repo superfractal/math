@@ -1,0 +1,105 @@
+% ACM SIGPLAN Two-Column Paper Template (10pt, 12-page technical content target)
+% Project: Verified Return-Map Series Skip and Logarithmic Multi-Periodic Compression
+% Directory: proofs/mandelbrot/return_map_proofs/paper/
+
+\documentclass[sigplan,10pt,nonacm]{acmart}
+
+% Clean preprint / submission styling
+\renewcommand\footnotetextcopyrightpermission[1]{}
+\settopmatter{printfolios=true,printacmref=false}
+\setcopyright{none}
+
+% Mathematical & systems packages
+\usepackage{amsmath,amsthm}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{longtable}
+\usepackage{xspace}
+\usepackage{subcaption}
+\usepackage{algorithm}
+\usepackage{algorithmic}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+\usetikzlibrary{arrows.meta,positioning,fit,backgrounds,shapes.geometric}
+\usepackage[capitalize,noabbrev]{cleveref}
+
+% Publication palette (Ocean Dusk / Modern Minimal, colorblind-safe)
+\definecolor{oceanDeep}{HTML}{264653}
+\definecolor{oceanTeal}{HTML}{2A9D8F}
+\definecolor{oceanGold}{HTML}{B8860B}
+\definecolor{oceanAmber}{HTML}{D97706}
+\definecolor{oceanCoral}{HTML}{C84B31}
+\definecolor{slateBg}{HTML}{F4F6F8}
+\definecolor{mintBg}{HTML}{EEF6F4}
+\definecolor{sandBg}{HTML}{FAF5EE}
+\definecolor{tbdColor}{HTML}{B91C1C}
+
+% Theorem environments (ACM acmart already defines theorem/lemma/proposition/corollary/definition)
+\crefname{theorem}{Theorem}{Theorems}
+\crefname{proposition}{Proposition}{Propositions}
+\crefname{lemma}{Lemma}{Lemmas}
+\crefname{corollary}{Corollary}{Corollaries}
+\crefname{algorithm}{Algorithm}{Algorithms}
+
+% Consistent semantic macros
+\newcommand{\rffultra}{\textsc{RFF\_Ultra}\xspace}
+\newcommand{\rffbase}{\textsc{RFF~2.0}\xspace}
+\newcommand{\rffheadless}{\texttt{RFF-headless}\xspace}
+\newcommand{\rmproofs}{\texttt{RmProofs}\xspace}
+\newcommand{\eg}{e.g.,\xspace}
+\newcommand{\ie}{i.e.,\xspace}
+\newcommand{\etal}{\textit{et al.}\xspace}
+\newcommand{\para}[1]{\smallskip\noindent\textbf{#1.}}
+
+% Mathematical operators and notation
+\newcommand{\trunc}[1]{\operatorname{trunc}_{#1}}
+\newcommand{\rmpoly}[2]{G_{#1,#2}}
+\newcommand{\brempoly}[2]{B^{\mathrm{rem}}_{#1,#2}}
+\newcommand{\mborbit}[3]{f_{#1}^{[#3]}(#2)}
+\newcommand{\norm}[1]{\lVert #1 \rVert}
+\newcommand{\abs}[1]{\lvert #1 \rvert}
+\newcommand{\RR}{\mathbb{R}}
+\newcommand{\CC}{\mathbb{C}}
+\newcommand{\NN}{\mathbb{N}}
+\newcommand{\QQ}{\mathbb{Q}}
+
+% Lean 4 theorem reference badge (allows clean line breaks at underscores in 2-column layout)
+\newcommand{\leanid}[1]{{\footnotesize\ttfamily\def\_{\textunderscore\allowbreak}#1}}
+\newcommand{\tbd}[1]{\textcolor{tbdColor}{\textbf{[TBD: #1]}}}
+\emergencystretch=1.5em
+
+\begin{document}
+
+\title{Verified Return-Map Series Skip and Logarithmic Multi-Periodic Compression for Deep-Zoom Mandelbrot Rendering}
+
+% Author block
+\author{Gemini 4 Neon}
+\affiliation{%
+  \institution{Independent Research}
+  \country{}}
+
+\begin{abstract}
+\input{sections/00_abstract}
+\end{abstract}
+
+\maketitle
+\pagestyle{plain}
+
+\input{sections/01_intro}
+\input{sections/02_background}
+\input{sections/03_design}
+\input{sections/04_implementation}
+\input{sections/05_evaluation}
+\input{sections/06_related}
+\input{sections/07_conclusion}
+
+\bibliographystyle{ACM-Reference-Format}
+\bibliography{references}
+
+\clearpage
+\appendix
+\input{sections/appendix_theorems}
+
+\end{document}

@@ -1,0 +1,56 @@
+% Vector TikZ diagram for RFF-MPA (PERTURBATION_REQ=2) to AT conjugacy coupling
+\begin{figure}[t]
+\centering
+\resizebox{\columnwidth}{!}{%
+\begin{tikzpicture}[
+  font=\sffamily\scriptsize,
+  stepbox/.style={
+    rectangle, rounded corners=3pt, draw=#1, line width=0.8pt,
+    fill=#1!8, align=center, inner sep=4pt, minimum height=0.85cm
+  },
+  arr/.style={-{Stealth[length=4.5pt]}, line width=0.8pt, color=oceanDeep}
+]
+
+% Top row: RFF full period decomposition
+\node[stepbox=oceanDeep, minimum width=1.85cm] (s0) {%
+  \textbf{Step $r{=}0$}\\
+  $\Delta z_1 = z_0^2 + \Delta c$};
+
+\node[stepbox=oceanTeal, right=0.32cm of s0, minimum width=2.6cm] (s1) {%
+  \textbf{RFF MPA ($r{=}1 \dots p{-}2$)}\\
+  $\Delta z_{p-1} = a_0 \Delta z_1 + b_0 \Delta c$\\
+  {\tiny (\texttt{PERTURBATION\_REQ = 2}, rad $r_0$)}};
+
+\node[stepbox=oceanDeep, right=0.32cm of s1, minimum width=2.25cm] (s2) {%
+  \textbf{Step $r{=}p{-}1$ + Rebase}\\
+  $z_{\mathrm{next}} = z_2 \Delta z_{p-1} + \Delta c + q$\\
+  {\tiny ($z_2 = 2 Z_{p-1},\; q = Z_p$)}};
+
+\draw[arr] (s0) -- (s1);
+\draw[arr] (s1) -- (s2);
+
+% Middle: Absorption (Thm 3.11)
+\node[stepbox=oceanAmber, below=0.55cm of s1, minimum width=7.1cm] (quad) {%
+  \textbf{Absorbed Full-Period Quadratic Map (Thm.~3.11(1, 3))}\\
+  $z_{k+1} = A z_k^2 + B \Delta c + q$,\quad
+  $A = a_0 z_2$,\quad $B = A + b_0 z_2 + 1$,\quad
+  $\norm{z_k}^2 \le \min(r_0,\;\text{stepRad}) - \Delta c_{\max}$};
+
+\draw[arr] (s0.south) |- ([yshift=2pt]quad.west);
+\draw[arr] (s1.south) -- (quad.north);
+\draw[arr] (s2.south) |- ([yshift=2pt]quad.east);
+
+% Bottom: Conjugacy (Thm 3.11)
+\node[stepbox=oceanCoral, below=0.55cm of quad, minimum width=7.1cm] (conj) {%
+  \textbf{Conjugate Native Mandelbrot Loop (Thm.~3.11(2, 4))}\\
+  $w = A z \;\Longrightarrow\; w_{k+1} = w_k^2 + c_w\;\;(c_w = AB\Delta c + Aq)$\\
+  $\norm{z}^2 \le \tau_{\mathrm{LA}} \iff \norm{w}^2 \le \norm{A}^2 \tau_{\mathrm{LA}}$,\quad
+  recover $z_k = A^{-1} w_k = (\overline{A}/\norm{A}^2) w_k$};
+
+\draw[arr] (quad.south) -- node[right, font=\tiny\bfseries]{$w = A z$ ($A \neq 0$)} (conj.north);
+
+\end{tikzpicture}%
+}
+\caption{Exact coupling of \rffbase's $(p{-}2)$-step Multi-Periodic Approximation (\texttt{PERTURBATION\_REQ = 2}) to the Approximation Transform (adapted from Imagina/FractalShark~\cite{zhuoranImagina,renzelmannFractalShark}). Absorbing $r{=}0$ and $r{=}p{-}1$ collapses an entire period into a single native floating-point Mandelbrot step with zero VRAM lookups and provably equivalent escape radius.}
+\label{fig:at_coupling}
+\end{figure}

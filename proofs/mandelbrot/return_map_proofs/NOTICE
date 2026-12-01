@@ -1,0 +1,86 @@
+Third-Party Notices and Attribution
+===================================
+
+This project (RmProofs Lean 4 proofs, companion manuscript, and original
+benchmark locations) is licensed under the GNU General Public License v3.0
+(see LICENSE). It builds upon or includes material from the following
+third-party works:
+
+
+Fractadyne (Benchmark Location Files in location/)
+--------------------------------------------------
+
+Copyright (c) 2026 Rithea Hong (GitHub: WindySnowOwl)
+Upstream repository: https://github.com/WindySnowOwl/fractadyne
+Upstream license: Dual-licensed under the MIT License OR Apache License,
+Version 2.0 (distributed here under the MIT License; full license text in
+location/LICENSE-FRACTADYNE-MIT).
+
+The following 33 location files in location/ are converted to RFF .rfl format
+from Fractadyne's bench-kit/ corpus (bench-kit/scenes/, bench-kit/ladder/,
+and bench-kit/suggested/):
+
+  - 01-seahorse-1e6.rfl          (from bench-kit 03-seahorse-1e6)
+  - 02-seahorse-1e12.rfl         (from bench-kit 04-seahorse-1e12)
+  - 03-deep-6.6e43.rfl           (from bench-kit 08-deep-6.6e43)
+  - 04-deep-4.6e1105.rfl         (from bench-kit 10-deep-4.6e1105)
+  - 05-deep-1.2e148.rfl          (from bench-kit 14-deep-1.2e148)
+  - 06-deep-4.2e275.rfl          (from bench-kit 17-deep-4.2e275)
+  - 07-m43-spar-1e27.7.rfl       (from bench-kit 21-m43-spar-1e27.7)
+  - 09-nucleus-p148-1e28.2.rfl   (from bench-kit 24-nucleus-p148-1e28.2)
+  - 10-field-dive-1p47e77.rfl    (from bench-kit 35-field-dive-1p47e77)
+  - 11-mini-p128-1e13.rfl        (from bench-kit/ladder/40-mini-p128-1e13)
+  - 12-mini-p448-1e34.rfl        (from bench-kit/ladder/41-mini-p448-1e34)
+  - 13-mini-p2066-1e97.rfl       (from bench-kit/ladder/42-mini-p2066-1e97)
+  - 14-mini-p4796-1e296.rfl      (from bench-kit/ladder/43-mini-p4796-1e296)
+  - 15-mini-p14416-1e1001.rfl    (from bench-kit/ladder/44-mini-p14416-1e1001)
+  - 16-mini-p41722-1e3000.rfl    (from bench-kit/ladder/45-mini-p41722-1e3000)
+  - 17-mini-p137396-1e10003.rfl  (from bench-kit/ladder/46-mini-p137396-1e10003)
+  - 18-path-1e13.rfl             (from bench-kit/ladder/47-path-1e13)
+  - 19-path-1e33.rfl             (from bench-kit/ladder/48-path-1e33)
+  - 20-path-1e100.rfl            (from bench-kit/ladder/49-path-1e100)
+  - 21-path-1e300.rfl            (from bench-kit/ladder/50-path-1e300)
+  - 22-path-1e320.rfl            (from bench-kit/ladder/51-path-1e320)
+  - 23-path-1e1000.rfl           (from bench-kit/ladder/52-path-1e1000)
+  - 24-path-1e3000.rfl           (from bench-kit/ladder/53-path-1e3000)
+  - 25-path-1e10000.rfl          (from bench-kit/ladder/54-path-1e10000)
+  - 26-path-1e30000.rfl          (from bench-kit/ladder/55-path-1e30000)
+  - 27-iter-p953-1e53.rfl        (from bench-kit/ladder/56-iter-p953-1e53)
+  - 28-iter-p15248-1e57.rfl      (from bench-kit/ladder/57-iter-p15248-1e57)
+  - 29-iter-p121984-1e66.rfl     (from bench-kit/ladder/58-iter-p121984-1e66)
+  - 30-iter-p951094-1e68.rfl     (from bench-kit/ladder/59-iter-p951094-1e68)
+  - 31-flake-2.5e157.rfl         (from bench-kit/suggested/61-flake-2.5e157;
+                                  coordinate inspiration: Dinkydau / kaludix)
+  - 32-fraqcel-4.5e31.rfl        (from bench-kit/suggested/62-fraqcel-4.5e31;
+                                  coordinate inspiration: kaludix)
+  - 33-cerebral-spin-6.7e152.rfl (from bench-kit/suggested/63-cerebral-spin-6.7e152;
+                                  coordinate inspiration: Phil Thompson)
+  - 34-ssss-1.3e694.rfl          (from bench-kit/suggested/64-ssss-1.3e694;
+                                  coordinate inspiration: Dinkydau / Phil Thompson)
+
+The remaining 4 location files in location/ (35-mandelbrot.rfl, 36-e2792.rfl,
+37-period_6e10.rfl, and 38-AT.rfl) are original to this project and licensed
+under GNU GPL v3.0.
+
+
+RFF 2.0 (Base Algorithms and File Formats)
+------------------------------------------
+
+Author: Merutilm
+Upstream repository: https://github.com/Merutilm/RFF-2.0
+License: GNU GPL v3.0
+
+RmProofs formalizes extensions built on RFF 2.0's Multi-Periodic Approximation
+(MPA), Fast-Period-Guessing (FPG), Segment-based Recursive Pattern-approximate
+Compression (SRPC), and Sensitivity-Tapered Multiple Shooting (STMS).
+
+
+FractalShark and Imagina (Approximation Transform)
+--------------------------------------------------
+
+The Approximation Transform (AT) formalization in
+RmProofs/ApproximationTransform.lean models the RFF-MPA coupling of the AT
+conjugacy adapted from FractalShark by Matthew Renzelmann
+(https://github.com/mattsaccount364/FractalShark, GNU GPL v3.0), which builds
+on the Approximation Transform introduced in Imagina by Zhuoran Yu
+(https://github.com/5E-324/Imagina, GNU AGPL v3.0).

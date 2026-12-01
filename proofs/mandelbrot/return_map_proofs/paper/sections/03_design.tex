@@ -1,0 +1,285 @@
+\section{Design and Formal Guarantees}
+\label{sec:design}
+
+\Cref{fig:architecture} illustrates the architecture of \rffultra and its offline Lean~4 verification boundary.
+Given a location and settings file (\texttt{.rfl}/\texttt{.rfc}), the host CPU optionally refines a minibrot nucleus via the Return-Map Locator (\cref{sec:design:locator}), generates the reference orbit and exact return-map MPA entries via Return-Map Series Skip with Tier-2 safety guards (\cref{sec:design:rm,sec:design:jet,sec:design:guards}), compresses indices and merges MPA levels in $O(\log U)$ time (\cref{sec:design:srpc}), and derives AT parameters directly from the top-level MPA entry (\cref{sec:design:at}).
+The resulting compact buffers upload once to \texttt{DEVICE\_LOCAL} VRAM for interactive GUI or CLI (\rffheadless) Vulkan execution.
+Every mathematical claim below corresponds to machine-checked Lean~4 theorems and lemmas in \rmproofs (\cref{app:theorems}).
+
+\input{figures/fig_architecture}
+
+\subsection{Return-Map Algebra and Exact MPA Extraction}
+\label{sec:design:rm}
+
+To address \textbf{C1}, we eliminate full-period multiprecision stepping whenever the reference orbit returns close to $z = 0$ after discovering a base period $p \ge 1$.
+
+\para{Algebraic Formulation}
+Because $f_c(z) = z^2 + c$ depends on $z$ solely through $u = z^2$, every $p$-step iterate for $p \ge 1$ is a polynomial in $u$.
+Over any commutative ring $R$, we define two polynomial recurrences in $R[X]$:
+\begin{align}
+  \rmpoly{c}{1}(X) &= X + c, & \rmpoly{c}{k+1}(X) &= \bigl(\rmpoly{c}{k}(X)\bigr)^2 + c, \label{eq:rmpoly} \\
+  \brempoly{c}{1}(X) &= 0,     & \brempoly{c}{k+1}(X) &= 2\,\rmpoly{c}{k}(X)\,\brempoly{c}{k}(X) + 1. \label{eq:brempoly}
+\end{align}
+Notice that $\brempoly{c}{k}$ isolates the parameter-derivative contribution accumulated \emph{after} the initial step $z \mapsto z^2 + c$, while the derivative $\rmpoly{c}{p}'(X)$ captures sensitivity to the initial $u = z^2$.
+
+\begin{theorem}[Return-Map Representation and Analytic Bridge]
+\label{thm:rm}
+Let $R$ be a commutative ring, $c, z, A_n, B_n \in R$, and $p \ge 1$ (\leanid{ReturnMap.lean}).
+\begin{enumerate}
+  \item \emph{Orbit identity} (\leanid{eval\_rmPoly\_sq}): $\rmpoly{c}{p}(z^2) = \mborbit{c}{z}{p}$.
+  \item \emph{Spatial derivative} (\leanid{orbitA\_returnMap}): the derivative satisfies $A_{n+p} = 2 z A_n\,\rmpoly{c}{p}'(z^2)$.
+  \item \emph{FPG decomposition} (\leanid{orbitB\_returnMap\_decomp}):
+  \[
+    B_{n+p} = \rmpoly{c}{p}'(z^2)\,(2 z B_n + 1) + \brempoly{c}{p}(z^2).
+  \]
+  \item \emph{Truncation soundness} (\leanid{truncRmAux\_eq}, \leanid{truncBRemAux\_eq}): computing \eqref{eq:rmpoly} modulo $X^{d+1}$ and \eqref{eq:brempoly} modulo $X^{3}$ (for $d \ge 2$) under coordinate scaling $u = s^{-1}\,\tilde{u}$ agrees identically with $\trunc{d}$ of $\rmpoly{c}{p}(s^{-1}\tilde{u})$ and $\trunc{2}$ of $\brempoly{c}{p}(s^{-1}\tilde{u})$, respectively.
+  \item \emph{Analytic bridge} (\leanid{hasDerivAt\_mbOrbit\_returnMap}): over any nontrivially normed field $K$ (\eg $\CC$ or $\RR$), the map $w \mapsto \mborbit{c}{w}{p}$ has analytic derivative $2 z\,\rmpoly{c}{p}'(z^2)$ at $z$.
+\end{enumerate}
+\end{theorem}
+
+\para{Exact $O(1)$ MPA Extraction from Return-Map Jumps}
+When a return-map jump advances the reference orbit from $Z_n$ to $Z_{n+p}$ without materializing intermediate iterations, the MPA table still needs the $(p{-}2)$-step linear coefficients $(A_{\mathrm{MPA}}, B_{\mathrm{MPA}})$ spanning $r = 1 \dots p - 2$.
+Rather than re-iterating $p - 2$ perturbation steps (our rejected alternative, which would negate the speedup of skipping), we recover them in $O(1)$ arithmetic directly from the already-evaluated jump derivatives $\rmpoly{c}{p}'(z^2)$ and $\brempoly{c}{p}(z^2)$:
+
+\begin{theorem}[Exact Return-Map MPA Extraction and SRPC Error]
+\label{thm:mpa_extract}
+Let $K$ be a field, $c, z \in K$, $p \ge 2$, and suppose $2\,z_{p-1} \neq 0$ where $z_{p-1} = \mborbit{c}{z}{p-1}$ (\leanid{ReturnMap.lean}). Then:
+\begin{align*}
+  A_{\mathrm{MPA}}(c,z,p) &= \frac{\rmpoly{c}{p}'(z^2)}{2 z_{p-1}}, \\
+  B_{\mathrm{MPA}}(c,z,p) &= \frac{\brempoly{c}{p}(z^2) - 1}{2 z_{p-1}}
+\end{align*}
+(\leanid{mpaA\_eq\_div}, \leanid{mpaB\_eq\_div}). Moreover, if $K$ is a normed field with $2 \neq 0$ and $z_{\mathrm{root}} \in K \setminus \{0\}$ is a nearby SRPC prefix anchor substituted for $z_{p-1}$ in the denominator, then the resulting approximation errors satisfy the exact relative error identities
+\[
+  \left\lVert \frac{\rmpoly{c}{p}'(z^2)}{2 z_{\mathrm{root}}} - A_{\mathrm{MPA}} \right\rVert = \norm{A_{\mathrm{MPA}}}\,\frac{\norm{z_{p-1} - z_{\mathrm{root}}}}{\norm{z_{\mathrm{root}}}}
+\]
+and identically for $(\brempoly{c}{p}(z^2) - 1)/(2 z_{\mathrm{root}}) - B_{\mathrm{MPA}}$ (\leanid{srpc\_mpaA\_norm\_error}, \leanid{srpc\_mpaB\_norm\_error}), and MPA composition is strictly associative (\leanid{paMerge\_assoc}).
+\end{theorem}
+
+\subsection{Parallel Jets, Hierarchical Promotion, Reconstruction, and Safety Guards}
+\label{sec:design:jet}
+
+Building $\rmpoly{c}{p}$ sequentially still costs $O(p \cdot d^2)$ multiprecision operations for degree-$d$ truncation.
+We parallelize jet construction across CPU cores, compose multiple periods hierarchically via fast power-series composition, reconstruct skipped interiors without cancellation, and enforce formal safety guards.
+
+\subsubsection{Parallel Chunk Jet Composition}
+Partitioning $[0, p)$ into $T$ contiguous chunks of lengths $L_1, \dots, L_T$ allows worker threads to propagate independent local polynomial jets $P_{z_0, s, L}(X)$ centered around chunk starting points $z_0$ with scaling factor $s$, where $P_{z_0, s, 0}(X) = z_0 + s X$.
+Defining the zero-constant chunk delta $\Delta_{z_0, s, L}(X) = P_{z_0, s, L}(X) - \mborbit{c}{z_0}{L}$, adjacent chunks compose associatively:
+
+\begin{theorem}[Parallel Chunk Jet Composition]
+\label{thm:jet}
+Over any commutative ring $R$, if $s_1 \cdot s_1^{-1} = 1$, then for any chunk lengths $L_1, L_2 \in \NN$ and $z_1 = \mborbit{c}{z_0}{L_1}$ (\leanid{ParallelJetAndPromotion.lean}):
+\begin{gather*}
+  P_{z_1, s_1, L_2}\!\bigl(s_1^{-1}\,\Delta_{z_0, s_0, L_1}(X)\bigr)
+    = P_{z_0, s_0, L_1 + L_2}(X), \\
+  \begin{aligned}
+    \trunc{d}\!\bigl(\trunc{d}(P_{z_1, s_1, L_2}) &\circ \trunc{d}(s_1^{-1}\,\Delta_{z_0, s_0, L_1})\bigr) \\
+      &= \trunc{d}(P_{z_0, s_0, L_1 + L_2})
+  \end{aligned}
+\end{gather*}
+(\leanid{chunkPoly\_comp\_add}, \leanid{trunc\_chunkPoly\_comp\_add}). An analogous truncated degree-2 identity holds for $B^{\mathrm{rem}}$ (\leanid{chunkBRem\_comp\_add}, \leanid{trunc\_two\_chunkBRem\_comp\_add}).
+\end{theorem}
+
+\para{Alternative Considered}
+An earlier prototype parallelized only the inner convolution loop across degree indices $k = 0 \dots d$ via a spin barrier (commit \texttt{ec8ccc7}).
+That approach incurs $O(p)$ synchronization barriers and scales poorly when $d \le 16$; chunk jet composition requires only $O(\log T)$ merge compositions across $T$ threads while preserving bit-exact results.
+
+\subsubsection{Hierarchical Promotion and Fast Series Composition}
+Once a period-$p$ return map $\rmpoly{c}{p}$ is constructed, deep nested minibrots frequently exhibit secondary periods $m \cdot p$.
+Instead of building $\rmpoly{c}{mp}$ from scratch in $O(m p)$ steps, \rffultra promotes $\rmpoly{c}{p}$ to $\rmpoly{c}{mp}$ by repeated polynomial composition:
+
+\begin{theorem}[Hierarchical Return-Map Promotion]
+\label{thm:promo}
+In \leanid{ParallelJetAndPromotion.lean}, for $p \ge 1$ and $m \ge 1$ over any commutative ring $R$:
+\begin{align*}
+  \rmpoly{c}{(m+1)p}(X) &= \rmpoly{c}{p}\!\bigl(\rmpoly{c}{mp}(X)^2\bigr), \\
+  \brempoly{c}{(m+1)p}(X) &= \rmpoly{c}{p}'\!\bigl(\rmpoly{c}{mp}(X)^2\bigr)\!\cdot\!\bigl(2\,\rmpoly{c}{mp}(X)\,\brempoly{c}{mp}(X) + 1\bigr) \\
+  &\quad + \brempoly{c}{p}\!\bigl(\rmpoly{c}{mp}(X)^2\bigr)
+\end{align*}
+(\leanid{rmPoly\_mul\_succ}, \leanid{bRemPoly\_mul\_succ}). Furthermore, the scaled iterative promotion loop matches $\trunc{d}$ of $\rmpoly{c}{mp}$ (\leanid{promoteJetAux\_eq}), and over any field with $2 \neq 0$, the degree-2 Taylor promotion step for $B^{\mathrm{rem}}$ agrees identically with $\trunc{2}$ (\leanid{sum\_choose\_two\_derivative\_eq\_half\_deriv3}, \leanid{trunc\_two\_promote\_bRem\_step}).
+\end{theorem}
+
+Because hierarchical promotion and chunk merging perform high-degree truncated multiplications and compositions in arbitrary precision, naive schoolbook multiplication ($O(d^2)$) and Horner composition ($O(d^3)$) become costly for $d \ge 24$.
+\rffultra implements symmetric squaring, 1-level Karatsuba truncated multiplication~\cite{karatsuba1962multiplication}, and Brent--Kung baby-step giant-step modular composition~\cite{brent1978fast} ($O(\sqrt{d})$ series multiplications, \ie $O(d^{2.5})$ scalar multiplications vs.\ $O(d^3)$ for Horner, \cref{alg:bk}):
+
+\begin{algorithm}[t]
+  \caption{Brent--Kung Truncated Composition (\texttt{series\_compose.hpp})}
+  \label{alg:bk}
+  \begin{algorithmic}[1]
+    \STATE \textbf{Input:} $F, G \in R[X]$, degree $d$, block size $s \approx \lceil\sqrt{d+1}\rceil$, flag \texttt{gZeroConst}
+    \STATE \textbf{Output:} $\trunc{d}(F \circ G)$
+    \STATE Precompute baby powers $G_0 \leftarrow 1$, $G_1 \leftarrow \trunc{d}(G)$, and for $j = 2 \dots s$: $G_j \leftarrow \trunc{d}(G_{j/2}^2)$ (even $j$) or $\trunc{d}(G_{j-1} \cdot_{\mathrm{Kar}} G_1)$ (odd $j$)
+    \STATE $A \leftarrow 0$; $B \leftarrow \lceil (d+1)/s \rceil$
+    \FOR{$b = B - 1$ \textbf{down to} $0$}
+      \STATE $H_b \leftarrow \sum_{j=0}^{s-1} [X^{bs+j}]F \cdot G_j$ \COMMENT{linear combination in $O(sd)$}
+      \STATE $A \leftarrow \trunc{d}(A \cdot_{\mathrm{Kar}} G_s) + H_b$ \COMMENT{skip vanish prefix if \texttt{gZeroConst}}
+    \ENDFOR
+    \STATE \textbf{return} $A$
+  \end{algorithmic}
+\end{algorithm}
+
+\begin{theorem}[Fast Truncated Series Arithmetic]
+\label{thm:compose}
+Over any commutative ring $R$ (\leanid{SeriesCompose.lean}), symmetric squaring (\leanid{coeff\_sq\_symmetric}), Karatsuba truncated multiplication (\leanid{karatsuba\_trunc\_mul\_eq}), Horner modular composition (\leanid{hornerComposeMod\_eq}), baby-step powers (\leanid{bkBabyPow\_eq}), and Brent--Kung composition (\leanid{bkComposeMod\_eq}, including the \texttt{gZeroConst} zero-prefix optimization) equal exact truncated polynomial multiplication and composition modulo $X^{d+1}$.
+\end{theorem}
+
+\subsubsection{Cancellation-Free Interior Reconstruction}
+When a jump cannot emit a direct SRPC unit, \rffultra reconstructs interior offsets $\Delta z_{n+k} = Z_{n+k} - Z_k$ relative to the base cycle $Z_k$ via $L_0$ perturbation or macro-level divided differences.
+Evaluating $P(u + \Delta u) - P(u)$ directly cancels leading digits when $\norm{\Delta u} \ll \norm{u}$; instead, we factor out $\Delta u$ using the divided-difference recurrence $\sum_{j=1}^d a_j \sum_{i=0}^{j-1} u_{\mathrm{new}}^{j-1-i} u^i$:
+
+\begin{theorem}[Interior Orbit Reconstruction]
+\label{thm:interior}
+Over any commutative ring $R$ (\leanid{InteriorReconstruction.lean}): (1)~$L_0$ perturbation reconstruction satisfies $Z_{k+1} + \Delta_k = \mborbit{c}{z_n}{k+1}$ for all $k \ge 0$ (\leanid{l0PerturbDelta\_add\_ref}); (2)~for any polynomial $P$ of degree $\le d$ ($d \ge 1$), the \texttt{diffRatioState} loop computes $Q(u, u + \Delta u)$ satisfying $\Delta u \cdot Q = P(u + \Delta u) - P(u)$ (\leanid{eval\_sub\_eval\_eq\_mul\_diffRatio}); and (3)~macro-level return-map delta emission reconstructs $\mborbit{c}{z_n}{(j+1)p}$ identically for every macro sub-step $j \ge 0$ (\leanid{macroDelta\_add\_ref}).
+\end{theorem}
+
+\subsubsection{Tier-2 Runtime Safety Guards}
+\label{sec:design:guards}
+To address \textbf{C3}, \rffultra gates every return-map jump and direct SRPC emission behind runtime bounds checked before skipping.
+We prove explicit sufficient conditions connecting those numeric thresholds to their intended safety invariants:
+
+\begin{theorem}[Return-Map Tier-2 Safety Guards]
+\label{thm:guards}
+Let $K$ be a normed field with $\norm{2_K} \le 2$ (satisfied by $\RR$ and $\CC$; \leanid{SafetyGuards.lean}).
+\begin{enumerate}
+  \item \emph{Interior FPG non-termination} (\leanid{innerFpgBound\_prevents\_termination}):
+  Suppose $\Delta c_{\max} \ge 0$, $\norm{z_k} > 0$, $\norm{z_{n+k}} \ge \frac{1}{2}\norm{z_k}$, $\norm{B_{n+k}} \le 2(\norm{A_k}\norm{B_{n+1}} + \norm{B_{\mathrm{rem},k}})$, and prefix maxima satisfy $\norm{A_k}/\norm{z_k} \le M_A$, $\norm{B_{\mathrm{rem},k}}/\norm{z_k} \le M_B$, and $1/\norm{z_k}^2 \le M_{R^2}$.
+  If $\bigl(4(M_A \norm{B_{n+1}} + M_B) + 2 M_{R^2}\bigr)\,\Delta c_{\max} \le \frac{1}{2}$, then
+  \[
+    \norm{2 z_{n+k} B_{n+k} + 1}\,\Delta c_{\max} \le \norm{z_{n+k}}^2,
+  \]
+  so interior FPG termination cannot trigger at step $n + k$.
+
+  \item \emph{Direct SRPC relative coordinate deviation} (\leanid{srpc\_direct\_rel\_dev\_bound}):
+  Over $\CC$, if $0 < m$ with $m \le \min(\abs{\Re z_k}, \abs{\Im z_k})$, $\norm{A_k}/m \le M_{\min}$, $\norm{z_{n+k} - z_k} \le 4\norm{A_k}\norm{u}$, and $M_{\min}\norm{u} < \frac{1}{4}\tau$, then both $\abs{\Re(z_{n+k}-z_k)}/\abs{\Re z_k} < \tau$ and $\abs{\Im(z_{n+k}-z_k)}/\abs{\Im z_k} < \tau$.
+
+  \item \emph{Conservative jump-crossing updates} (\leanid{bRem\_step\_identity}, \leanid{bRem\_linear\_decomp}, \leanid{jump\_crossing\_bounds}):
+  Under the non-collapse condition $\frac{1}{2}\norm{z_k}^2 \le \norm{z_{n+k}}^2$ and linearized derivative envelopes, updating $M_A$, $M_B$, and $M_{R^2}$ across a jump with a conservative factor of $2$ preserves all three prefix maxima.
+\end{enumerate}
+\end{theorem}
+
+\subsection{Logarithmic SRPC Compression and Parallel MPA Merge}
+\label{sec:design:srpc}
+
+To address \textbf{C2} while preserving \rffbase's SRPC data structures and binary formats unchanged, we formalize the exact invariants already maintained on its compression unit list $\mathcal{U} = [u_0, \dots, u_{U-1}]$ (\leanid{ValidSRPCUnits}):
+(i)~$1 \le u_i.\mathrm{start} \le u_i.\mathrm{end}$;
+(ii)~strict prefix reference $u_i.\mathrm{range} = u_i.\mathrm{end} - u_i.\mathrm{start} + 1 < u_i.\mathrm{start}$;
+(iii)~strict disjoint ordering $u_i.\mathrm{end} < u_j.\mathrm{start}$ for $i < j$; and
+(iv)~the cumulative removal invariant
+\begin{equation}
+  \label{eq:srpc_inv}
+  u_i.\mathrm{recoverIndex} + \sum_{t=0}^{i} u_t.\mathrm{range} = u_i.\mathrm{end} + 1.
+\end{equation}
+
+In the baseline implementation, \texttt{SRPCUtils::pull} sums $u_t.\mathrm{range}$ linearly across all $u_t$ with $u_t.\mathrm{end} < r$.
+By \eqref{eq:srpc_inv}, finding the upper bound $\ell = |\{i : u_i.\mathrm{end} < r\}|$ via binary search yields the entire prefix sum in $O(1)$ from $u_{\ell-1}.\mathrm{end} + 1 - u_{\ell-1}.\mathrm{recoverIndex}$ (\cref{alg:srpc}).
+Similarly, \texttt{SRPCUtils::rebase} replaces its linear scan with a descending binary search over $u_i.\mathrm{start} \le r$ that strictly shrinks its search limit on every step.
+
+\begin{algorithm}[t]
+  \caption{$O(\log U)$ \texttt{SRPCUtils::pull} (\texttt{SRPCUtils.hpp})}
+  \label{alg:srpc}
+  \begin{algorithmic}[1]
+    \STATE \textbf{Input:} Valid SRPC units $\mathcal{U}[0 \dots U{-}1]$, uncompressed index $r$
+    \STATE \textbf{Output:} Compressed index $r'$
+    \STATE $\ell \leftarrow \operatorname{bsearchUpper}(\lambda i.\; \mathcal{U}[i].\mathrm{end} < r,\; 0,\; U)$ \COMMENT{$O(\log U)$}
+    \IF{$\ell > 0$}
+      \STATE $u \leftarrow \mathcal{U}[\ell - 1]$
+      \STATE \textbf{return} $r - (u.\mathrm{end} + 1 - u.\mathrm{recoverIndex})$
+    \ENDIF
+    \STATE \textbf{return} $r$
+  \end{algorithmic}
+\end{algorithm}
+
+\begin{theorem}[Logarithmic SRPC Equivalence and Rebase Soundness]
+\label{thm:srpc_log}
+Under \leanid{ValidSRPCUnits}($\mathcal{U}$) (\leanid{MPACompression.lean}):
+\begin{enumerate}
+  \item \emph{Exact \texttt{pull} equivalence} (\leanid{pullFast\_eq\_pullLinear}): \cref{alg:srpc} returns the exact same index as the $O(U)$ linear scan for all $r \in \NN$.
+  \item \emph{Compression-info match} (\leanid{generateCompressionInfo\_eq\_linear}): for every period boundary $\mathrm{sic}$ lying outside compression units ($u.\mathrm{start} < \mathrm{sic} \iff u.\mathrm{end} < \mathrm{sic}$), in \texttt{MPAInfo::\allowbreak generateCompressionInfo} binary search matches the linear scan identically.
+  \item \emph{Binary-search \texttt{rebase} termination and disjointness} (\leanid{upperBoundStart\_spec}, \leanid{rebaseLoop\_not\_in\_unit}): \texttt{rebaseLoop} terminates in at most $U$ strictly shrinking binary searches, and its final index does not lie inside any compressed interval $[u_j.\mathrm{start}, u_j.\mathrm{end}]$.
+\end{enumerate}
+\end{theorem}
+
+For uncompressed prefixes, \rffultra builds MPA jump tables in parallel across threads using affine segment merging $\operatorname{paMerge}((a_1, b_1), (a_2, b_2)) = (a_2 a_1,\, a_2 b_1 + b_2)$ with merged radius $r_{\mathrm{merged}} = \min\!\bigl(r_1,\; \max(0,\, (r_2 - \norm{b_1}\Delta c_{\max}) / \norm{a_1})\bigr)$.
+
+\begin{theorem}[MPA Merge Soundness and Level Guard]
+\label{thm:pa_merge}
+Over any normed field $K$ (\leanid{MPACompression.lean}):
+(1)~\leanid{paMerge\_affine\_compose}: $a_2(a_1 \Delta z + b_1 \Delta c) + b_2 \Delta c = (a_2 a_1)\Delta z + (a_2 b_1 + b_2)\Delta c$;
+(2)~\leanid{paMerge\_radius\_sound}: if $\norm{a_1} > 0$, $\norm{\Delta c} \le \Delta c_{\max}$, and $0 < r_{\mathrm{merged}}$, then every $\norm{\Delta z} \le r_{\mathrm{merged}}$ satisfies both $\norm{\Delta z} \le r_1$ and $\norm{a_1 \Delta z + b_1 \Delta c} \le r_2$; and
+(3)~\leanid{pulledMPA\_level\_guard}: enforcing $\mathrm{index} < \mathrm{generatedLevels}$ during pulled-MPA compression guarantees the boundary precondition of \texttt{MPATable::cTryJumpTableGeneration}.
+\end{theorem}
+
+\para{Alternative Considered}
+Storing an explicit uncompressed-to-compressed lookup array would offer $O(1)$ indexing but requires $O(N)$ memory (hundreds of megabytes on multi-million-iteration orbits), defeating SRPC's primary purpose.
+Binary search over $\mathcal{U}$ achieves $O(\log U)$ latency with zero extra memory.
+
+\subsection{Return-Map Minibrot Locator}
+\label{sec:design:locator}
+
+To address \textbf{C4}, \texttt{MB2Locator::locateWithReturnMap} (commit \texttt{5c55229}) accelerates Newton and secant root-finding of $f_c^{[p]}(0) = 0$ by jumping across period sub-cycles using the return map and rescaling numerator/denominator pairs in \texttt{scaledDivByDD} and \texttt{scaledSecantQuotient} to prevent extended-exponent overflow.
+
+\begin{theorem}[Return-Map Locator Correctness]
+\label{thm:locator}
+Let $K$ be a nontrivially normed field and $c \in K$ (\leanid{MinibrotLocator.lean}).
+\begin{enumerate}
+  \item \emph{Exact parameter derivative} (\leanid{hasDerivAt\_mbOrbit\_param}): for all $p \in \NN$, the FPG sequence equals the analytic derivative $\frac{d}{dc}\,\mborbit{c}{0}{p} = B_p(c)$.
+  \item \emph{Return-map jump agreement} (\leanid{locator\_returnMap\_eval\_agrees}): evaluating $\rmpoly{c}{p}(Z_n^2)$ and $\rmpoly{c}{p}'(Z_n^2)(2 Z_n B_n + 1) + \brempoly{c}{p}(Z_n^2)$ yields exact $(Z_{n+p}, B_{n+p})$.
+  \item \emph{Newton \& secant scale invariance and linear exactness} (\leanid{newton\_step\_scale\_invariance}, \leanid{newton\_step\_linear\_exact}, \leanid{secant\_step\_scale\_invariance}, \leanid{secant\_step\_linear\_exact}): rescaling $(z, B)$ by any $s \neq 0$ leaves $-(z/B)$ invariant; rescaling $(z_{\mathrm{cur}}, \Delta z)$ by $s_Z \neq 0$ and $\Delta c$ by $s_C \neq 0$ leaves $-(z_{\mathrm{cur}}\Delta c / \Delta z)$ invariant; and on a linear basin $z(c) = B(c - c^*)$ ($B \neq 0$, $c_1 \neq c_0$), both scaled Newton and scaled secant steps recover $c^*$ in one step.
+\end{enumerate}
+\end{theorem}
+
+\para{Alternative Considered}
+Performing every Newton evaluation via direct GMP iteration avoids building a return map, but pays full $O(p)$ arbitrary-precision cost per Newton iteration even when $p$ is a multiple of a smaller discovered period.
+
+\subsection{MPA-Coupled Approximation Transform (AT)}
+\label{sec:design:at}
+
+To address \textbf{C5}, we couple \rffbase's MPA tables to the Approximation Transform (AT).
+We emphasize attribution: the AT coordinate conjugacy $w = A z$ reducing a quadratic return map to native Mandelbrot iteration $w_{k+1} = w_k^2 + c_w$ originates in Imagina by Zhuoran Yu~\cite{zhuoranImagina} and was adapted in FractalShark by Matthew Renzelmann~\cite{renzelmannFractalShark} (GPL~v3.0).
+\rffultra's specific contribution is the formally verified coupling to \rffbase's \texttt{PERTURBATION\_REQ = 2} MPA structure (\cref{fig:at_coupling}), which eliminates any need to build a separate AT table.
+
+\input{figures/fig_at_coupling}
+
+Given a $(p{-}2)$-step MPA entry $(a_0, b_0, r_0)$ spanning $r = 1 \dots p - 2$, $z_2 = 2 Z_{p-1}$, and period return value $q = Z_p$, \texttt{ATInfo.hpp} sets
+\begin{align}
+  A &= a_0 z_2, \quad B = A + b_0 z_2 + 1, \quad c_w = A B\,\Delta c + A q, \label{eq:at_coeff} \\
+  \tau_{\mathrm{LA}} &= \min\!\bigl(r_0,\; (\varepsilon \norm{z_2} - \norm{b_0}\Delta c_{\max})/\norm{a_0}\bigr) - \Delta c_{\max}, \notag
+\end{align}
+with transformed escape radius $\mathrm{rawSqrEsc} = \norm{A}^2 \tau_{\mathrm{LA}}$.
+
+\begin{theorem}[MPA-Coupled AT Conjugacy and Radius Soundness]
+\label{thm:at}
+Let $\Phi(z) = A z^2 + B\Delta c + q$ with $A, B$ from \eqref{eq:at_coeff} (\leanid{ApproximationTransform.lean}).
+\begin{enumerate}
+  \item \emph{Boundary absorption} (\leanid{at\_full\_period\_map\_from\_mpa}): over any commutative ring, composing $r{=}0$ ($\Delta z_1 = z_0^2 + \Delta c$), the $(p{-}2)$-step MPA linear map ($\Delta z_{p-1} = a_0 \Delta z_1 + b_0 \Delta c$), and $r{=}p{-}1$ plus rebase ($z_2 \Delta z_{p-1} + \Delta c + q$) equals $\Phi(z_0)$ identically.
+  \item \emph{Exact $k$-step conjugacy and inverse recovery} (\leanid{at\_conjugacy\_step}, \leanid{at\_conjugacy\_iter}, \leanid{at\_recover\_iter}, \leanid{at\_invZCoeff\_complex}): for all $k \in \NN$, $A\,\Phi^{[k]}(0) = \mborbit{c_w}{0}{k}$; over any field with $A \neq 0$, $A^{-1}\mborbit{c_w}{0}{k} = \Phi^{[k]}(0)$; and over $\CC$, $\overline{A}/\norm{A}^2 = A^{-1}$.
+  \item \emph{Validity radius absorption soundness} (\leanid{at\_radius\_absorption\_sound}): over any normed field with $\norm{a_0} > 0$, if $\norm{\Delta c} \le \Delta c_{\max}$ and $\norm{z_0}^2 \le \tau_{\mathrm{LA}}$, then both $\norm{z_0^2 + \Delta c} \le r_0$ and $\norm{a_0(z_0^2 + \Delta c) + b_0\Delta c} \le \varepsilon\norm{z_2}$.
+  \item \emph{Escape radius equivalence} (\leanid{at\_escape\_radius\_equiv}): for $A \neq 0$ and $w = Az$, $\norm{z}^2 \le \tau_{\mathrm{LA}} \iff \norm{w}^2 \le \norm{A}^2 \tau_{\mathrm{LA}}$.
+\end{enumerate}
+\end{theorem}
+
+\para{Alternative Considered}
+Constructing an independent BLA-based AT table alongside MPA would duplicate host memory and build time.
+Absorbing $r = 0$ and $r = p - 1$ directly from the existing top-level MPA entry takes $O(1)$ time and automatically disables AT on non-minibrot views with zero overhead.
+
+\subsection{Summary of Design Choices and Alternatives}
+\label{sec:design:summary}
+
+\Cref{tab:design_choices} summarizes our five core design decisions, the main alternative rejected for each, and the corresponding formal theorems.
+
+\begin{table*}[t]
+  \caption{Summary of major design choices in \rffultra, rejected alternatives, and corresponding Lean~4 verification theorems.}
+  \label{tab:design_choices}
+  \centering
+  \footnotesize
+  \begin{tabularx}{\textwidth}{@{}lXXl@{}}
+    \toprule
+    \textbf{Design Axis (Challenge)} & \textbf{Chosen Design in \rffultra} & \textbf{Rejected Alternative \& Trade-Off} & \textbf{Lean~4 Theorems} \\
+    \midrule
+    Jet parallelism (C1) & Chunk jet composition + Brent--Kung promotion & Per-degree spin barrier ($O(p)$ syncs) or $O(d^3)$ Horner & \cref{thm:jet,thm:promo,thm:compose} \\
+    Jump MPA update (C1) & $O(1)$ division from $\rmpoly{c}{p}'$ and $\brempoly{c}{p}$ & Re-iterating $p{-}2$ perturbation steps per jump & \cref{thm:rm,thm:mpa_extract} \\
+    Interior emission (C1/C3) & Divided-difference \texttt{diffRatio} + Tier-2 guards & Direct $P(u{+}\Delta u){-}P(u)$ (cancellation) / unproved margins & \cref{thm:interior,thm:guards} \\
+    SRPC indexing (C2) & $O(\log U)$ binary search + \texttt{recoverIndex} & $O(U)$ linear scan (high latency at large $U$) or $O(N)$ flat map (RAM blowup) & \cref{thm:srpc_log,thm:pa_merge} \\
+    Locator \& AT (C4/C5) & Return-map scaled Newton/Secant; $O(1)$ MPA$\to$AT & Raw GMP Newton; separate BLA table for AT (2$\times$ RAM) & \cref{thm:locator,thm:at} \\
+    \bottomrule
+  \end{tabularx}
+\end{table*}

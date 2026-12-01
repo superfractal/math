@@ -1,0 +1,86 @@
+% Vector TikZ architecture diagram (Modern Minimal + Ocean Dusk palette, grayscale-safe)
+\begin{figure*}[t]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[
+  font=\sffamily\footnotesize,
+  box/.style={
+    rectangle, rounded corners=4pt, draw=#1, line width=0.9pt,
+    fill=white, align=center, inner sep=5pt, minimum height=1.25cm
+  },
+  grp/.style={
+    rectangle, rounded corners=6pt, draw=#1!55!black, dashed, line width=0.7pt,
+    fill=#1!7, inner sep=8pt
+  },
+  arr/.style={-{Stealth[length=5pt]}, line width=0.9pt, color=oceanDeep},
+  verarr/.style={-{Stealth[length=4.5pt]}, line width=0.75pt, densely dashed, color=oceanCoral}
+]
+
+% Left: Input
+\node[box=oceanDeep, minimum width=2.2cm] (loc) {%
+  \textbf{Input Spec}\\
+  \texttt{.rfl} / \texttt{.rfc}\\
+  Location \& Settings};
+
+% CPU Pipeline Nodes
+\node[box=oceanDeep, right=0.85cm of loc, minimum width=3.35cm] (rm) {%
+  \textbf{\S3.1--\S3.2 Return-Map Engine}\\
+  Parallel Jet + Brent--Kung Prom.\\
+  Interior DiffRatio + Tier-2 Guards\\
+  {\scriptsize\color{oceanDeep}(Thms.~3.1, 3.3--3.7)}};
+
+\node[box=oceanDeep, below=0.55cm of rm, minimum width=3.35cm] (locator) {%
+  \textbf{\S3.4 Return-Map Locator}\\
+  Newton / Secant Jumps\\
+  Scale-Invariant \texttt{dex} Div.\\
+  {\scriptsize\color{oceanDeep}(Thm.~3.10)}};
+
+\node[box=oceanTeal, right=1.15cm of rm, minimum width=3.25cm] (srpc) {%
+  \textbf{\S3.3 $O(\log U)$ SRPC \& MPA}\\
+  Binary-Search \texttt{pull}/\texttt{rebase}\\
+  Parallel Prefix \texttt{merge}\\
+  {\scriptsize\color{oceanTeal}(Thms.~3.2, 3.8--3.9)}};
+
+\node[box=oceanAmber, right=1.15cm of srpc, minimum width=3.15cm] (atcpu) {%
+  \textbf{\S3.5 MPA-Coupled AT}\\
+  $r{=}0, p{-}1$ Absorption\\
+  $w = Az$, \texttt{rawSqrEsc}\\
+  {\scriptsize\color{oceanAmber}(Thm.~3.11)}};
+
+% GPU Pipeline (strictly aligned under srpc + atcpu so it never overlaps locator)
+\node[box=oceanTeal, anchor=north west, minimum width=7.55cm, text width=7.25cm] (gpu) at ([yshift=-0.55cm]srpc.south west) {%
+  \textbf{Desktop / CLI Vulkan Compute GPU} (\texttt{float} / \texttt{fex} / \texttt{double} / \texttt{dex})\\
+  \texttt{DEVICE\_LOCAL} Compressed Ref + Pulled MPA + AT Params $\rightarrow$ Persistent-Thread Kernel (\texttt{.rfm} output)};
+
+% Lean 4 Verification Layer (bottom full-width band)
+\node[box=oceanCoral, below=0.55cm of locator.south west, anchor=north west, minimum width=12.05cm, text width=11.75cm, minimum height=0.85cm, fill=oceanCoral!6] (lean) {%
+  \textbf{\S4.2 Offline Machine-Checked Proof Artifact (\rmproofs, Lean~4.37 + Mathlib):}\\
+  11 Main Theorems (53 Audited Thms./Lemmas, 149 public), 0 \texttt{sorry}, Standard Axioms Only (\texttt{propext}, \texttt{Classical.choice}, \texttt{Quot.sound})};
+
+% Group boxes in background
+\begin{scope}[on background layer]
+  \node[grp=oceanDeep, fit=(rm)(locator)(srpc)(atcpu),
+        label={[font=\sffamily\scriptsize\bfseries,color=oceanDeep]above:Host CPU (GMP Arbitrary Precision + C++20 + 106-bit EFT \texttt{dd\_dex})}] (cpugroup) {};
+\end{scope}
+
+% Data/Control Flow Arrows
+\draw[arr] (loc.east) -- (rm.west);
+\draw[arr] (loc.south) |- (locator.west);
+\draw[arr, densely dotted] (locator.north) -- node[right, font=\scriptsize]{Refined $c$} (rm.south);
+\draw[arr] (rm.east) -- node[above, font=\scriptsize]{Ref + MPA} (srpc.west);
+\draw[arr] (srpc.east) -- node[above, font=\scriptsize]{$(a_0,b_0,r_0)$} (atcpu.west);
+\draw[arr] (srpc.south) -- (srpc.south |- gpu.north);
+\draw[arr] (atcpu.south) -- (atcpu.south |- gpu.north);
+
+% Verification arrows (dashed coral, routed cleanly outside GPU box)
+\draw[verarr] (lean.north -| locator.south) -- (locator.south);
+\draw[verarr] ([xshift=-1.35cm]lean.north -| rm.south) |- ([yshift=2pt]rm.south west);
+\coordinate (bus) at ([yshift=-0.22cm]srpc.south);
+\draw[verarr] ([xshift=-0.55cm]gpu.west |- lean.north) -- ([xshift=-0.55cm]gpu.west |- bus) -| ([xshift=-0.75cm]srpc.south);
+\draw[verarr] ([xshift=0.35cm]gpu.east |- lean.north) -- ([xshift=0.35cm]gpu.east |- atcpu.east) -- (atcpu.east);
+
+\end{tikzpicture}%
+}
+\caption{Overall architecture of \rffultra and its Lean~4 verification boundary. Solid arrows denote runtime data flow across the Host CPU arbitrary-precision pipeline and interactive/CLI (\rffheadless) Vulkan compute kernels; dashed arrows indicate the offline machine-checked verification coverage of \rmproofs across all four mathematical subsystems (Tier~1 and Blocks~A--D). Excluded experimental features (GPU Tile-Local SA and period-prediction heuristics) lie outside this architecture.}
+\label{fig:architecture}
+\end{figure*}

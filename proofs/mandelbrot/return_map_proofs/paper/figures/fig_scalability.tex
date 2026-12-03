@@ -46,19 +46,19 @@
 \legend{$O(U)$ Linear (slope $0.98$), $O(\log U)$ Binary (slope $0.25$ at $U{\ge}512$)}
 \end{axis}
 
-% --- Bottom Panel (b): Parallel Chunk Jet Thread Scaling on 37-period_6e10 ---
+% --- Bottom Panel (b): Parallel Chunk Jet Thread Scaling on 37-period-6e10 (rmL=1) & 39-period-1e13 (rmL=2) ---
 \begin{axis}[
   name=s2,
   at={(s1.south)},
   anchor=north,
   yshift=-1.45cm,
   width=\columnwidth,
-  height=3.45cm,
+  height=3.55cm,
   xmin=0.5,
   xmax=16.8,
   ymin=0,
-  ymax=4.0,
-  title={\footnotesize\bfseries (b) Parallel Chunk Jet Thread Scaling (\texttt{37-period\_6e10})},
+  ymax=4.5,
+  title={\footnotesize\bfseries (b) Parallel Chunk Jet Thread Scaling (\texttt{rmL=1} vs.\ \texttt{rmL=2})},
   title style={yshift=-4pt},
   xlabel={CPU Threads (AMD Ryzen 7 9700X, 8C/16T)},
   ylabel={Speedup vs.\ 1T},
@@ -75,16 +75,20 @@
   legend style={at={(0.03,0.97)}, anchor=north west, draw=none, fill=white, fill opacity=0.88, font=\tiny, row sep=-1pt},
 ]
 \addplot+[color=oceanCoral, mark=*, mark size=2pt, line width=1.2pt] coordinates {
+  (1, 1.00) (2, 1.39) (4, 2.09) (8, 3.00) (16, 3.86)
+};
+\addplot+[color=oceanDeep, mark=square*, mark size=1.8pt, line width=1.1pt] coordinates {
   (1, 1.00) (2, 1.27) (4, 2.00) (8, 2.71) (16, 3.37)
 };
 \addplot+[color=oceanTeal, dashed, mark=none, line width=0.9pt] coordinates {
   (1, 1.00) (2, 1.48) (4, 2.26) (8, 3.05) (16, 3.71)
 };
-\node[font=\tiny\bfseries, color=oceanCoral, anchor=north east] at (axis cs:16.2, 3.18) {3.37$\times$ (0.99\,s)};
-\legend{Measured Parallel Jet, Amdahl Fit ($f_{\mathrm{par}} \approx 0.78$)}
+\node[font=\tiny\bfseries, color=oceanCoral, anchor=south east] at (axis cs:16.2, 3.92) {3.86$\times$ (1.13\,s)};
+\node[font=\tiny\bfseries, color=oceanDeep, anchor=north east] at (axis cs:16.2, 3.22) {3.37$\times$ (0.99\,s)};
+\legend{\texttt{39-period-1e13} (\texttt{rmL=2}), \texttt{37-period-6e10} (\texttt{rmL=1}), Amdahl Fit ($f_{\mathrm{par}} \approx 0.78$)}
 \end{axis}
 
 \end{tikzpicture}
-\caption{Scalability analysis (medians across $R{=}5\text{--}9$ runs). (a)~On real nested SRPC compression units from \texttt{37-period\_6e10} ($4{,}096$ queries per point, 100\% exact match across $49{,}152$ queries), upstream linear \texttt{compress} exhibits slope $0.977$ ($O(U)$) whereas binary-search \texttt{pull}/\texttt{rebase} exhibits sub-linear slope $0.247$ for $U{\ge}512$, reaching \textbf{138.3$\times$} at $U{=}23{,}066$; (b)~parallel chunk jet composition on \texttt{37-period\_6e10} scales to \textbf{3.37$\times$} across 8 cores / 16 threads (matching an Amdahl parallel fraction $f_{\mathrm{par}}{\approx}0.78$, with the remaining sequential fraction spent in GMP jump evaluation and SRPC emission).}
+\caption{Scalability analysis (medians across $R{=}3\text{--}9$ runs). (a)~On real nested SRPC compression units from \texttt{37-period-6e10} ($4{,}096$ queries per point, 100\% exact match across $49{,}152$ queries), upstream linear \texttt{compress} exhibits slope $0.977$ ($O(U)$) whereas binary-search \texttt{pull}/\texttt{rebase} exhibits sub-linear slope $0.247$ for $U{\ge}512$, reaching \textbf{138.3$\times$} at $U{=}23{,}066$; (b)~parallel chunk jet composition scales monotonically across 8 cores / 16 threads to \textbf{3.37$\times$} on \texttt{37-period-6e10} (\texttt{rmL=1}, $f_{\mathrm{par}}{\approx}0.78$) and \textbf{3.86$\times$} on doubly nested \texttt{39-period-1e13} (\texttt{rmL=2}, $f_{\mathrm{par}}{\approx}0.82$, where multi-level Brent--Kung promotion itself parallelizes across macro-step chunks).}
 \label{fig:scalability}
 \end{figure}

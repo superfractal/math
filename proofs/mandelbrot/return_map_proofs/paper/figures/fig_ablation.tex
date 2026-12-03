@@ -7,33 +7,33 @@
 % --- Panel (a): E1 Reference Orbit Build Ablation ---
 \begin{axis}[
   name=pa,
-  ybar=1.5pt,
+  ybar=1.2pt,
   width=0.49\textwidth,
   height=3.65cm,
   ymode=log,
   ymin=1,
-  ymax=20000000,
-  bar width=6.5pt,
-  enlarge x limits=0.14,
+  ymax=20000000000,
+  bar width=5.5pt,
+  enlarge x limits=0.12,
   title={\footnotesize\bfseries (a) E1: Reference Build Ablation},
   title style={yshift=-4pt},
   ylabel={Time (ms, log)},
   ylabel style={font=\scriptsize},
   xtick=data,
-  xticklabels={\texttt{28-it}, \texttt{29-it}, \texttt{05-dp}, \texttt{30-it}, \texttt{38-AT}, \texttt{37-p6e10}$^{\dagger}$},
-  xticklabel style={font=\scriptsize, rotate=12, anchor=east},
-  ytick={1, 10, 100, 1000, 10000, 100000, 1000000, 10000000},
-  yticklabels={$1$, $10$, $10^2$, $10^3$, $10^4$, $10^5$, $10^6$, $10^7$},
+  xticklabels={\texttt{28-it}, \texttt{29-it}, \texttt{05-dp}, \texttt{30-it}, \texttt{38-AT}, \texttt{37-p6e10}$^{\dagger}$, \texttt{39-p1e13}$^{\dagger}$},
+  xticklabel style={font=\scriptsize, rotate=14, anchor=east},
+  ytick={1, 100, 10000, 1000000, 100000000, 10000000000},
+  yticklabels={$1$, $10^2$, $10^4$, $10^6$, $10^8$, $10^{10}$},
   yticklabel style={font=\tiny},
   ymajorgrids=true,
   grid style={dashed, gray!25},
   axis lines*=left,
   legend style={at={(0.02,0.98)}, anchor=north west, draw=none, fill=white, fill opacity=0.85, font=\tiny, legend columns=1, row sep=-2pt},
 ]
-\addplot+[fill=oceanDeep!35, draw=oceanDeep] coordinates {(0,1.49) (1,11.43) (2,29.76) (3,90.21) (4,139.82) (5,6937000)};
-\addplot+[fill=oceanAmber!80, draw=oceanAmber!80!black] coordinates {(0,1.54) (1,5.40) (2,11.08) (3,29.55) (4,70.98) (5,3434.76)};
-\addplot+[fill=oceanCoral!85, draw=oceanCoral!80!black] coordinates {(0,1.52) (1,4.98) (2,11.23) (3,29.78) (4,47.69) (5,1042.92)};
-\legend{Seq.\ GMP, +RM (1T), +Par.\ Jet (16T)}
+\addplot+[fill=oceanDeep!35, draw=oceanDeep] coordinates {(0,1.49) (1,11.43) (2,29.76) (3,90.21) (4,139.82) (5,6937000) (6,1440188300)};
+\addplot+[fill=oceanAmber!80, draw=oceanAmber!80!black] coordinates {(0,1.54) (1,5.40) (2,11.08) (3,29.55) (4,70.98) (5,3434.76) (6,4725.85)};
+\addplot+[fill=oceanCoral!85, draw=oceanCoral!80!black] coordinates {(0,1.52) (1,4.98) (2,11.23) (3,29.78) (4,47.69) (5,1042.92) (6,1155.83)};
+\legend{Seq.\ GMP, +RM (1T), +Par.\ Jet/BK (16T)}
 \end{axis}
 
 % --- Panel (b): E2 Compressed MPA Build ---
@@ -42,14 +42,14 @@
   at={(pa.east)},
   anchor=west,
   xshift=1.25cm,
-  ybar=1.5pt,
+  ybar=1.2pt,
   width=0.49\textwidth,
   height=3.65cm,
   ymode=log,
   ymin=0.8,
-  ymax=30000,
-  bar width=7.5pt,
-  enlarge x limits=0.18,
+  ymax=90000,
+  bar width=6pt,
+  enlarge x limits=0.14,
   title={\footnotesize\bfseries (b) E2: Compressed MPA Build ($O(U)$ vs.\ $O(\log U)$)},
   title style={yshift=-4pt},
   ylabel={Time (ms, log)},
@@ -57,9 +57,10 @@
   xtick=data,
   xticklabels={
     {\texttt{38-AT}\\($U{=}53$)},
-    {\texttt{37-p6e10}\\Semi ($23$k)},
     {\texttt{37-p6e10}\\Comp ($23$k)},
-    {\texttt{37-p6e10}\\More ($23$k)}
+    {\texttt{37-p6e10}\\More ($23$k)},
+    {\texttt{39-p1e13}\\More ($23$k)},
+    {\texttt{40-p2e12}\\Comp ($94$k)}
   },
   xticklabel style={align=center, font=\tiny},
   ytick={1, 10, 100, 1000, 10000},
@@ -70,11 +71,12 @@
   axis lines*=left,
   legend style={at={(0.02,0.98)}, anchor=north west, draw=none, fill=white, fill opacity=0.85, font=\tiny, legend columns=1, row sep=-2pt},
 ]
-\addplot+[fill=oceanDeep!35, draw=oceanDeep] coordinates {(0,2.75) (1,1129.46) (2,1110.78) (3,10430.41)};
-\addplot+[fill=oceanTeal!75, draw=oceanTeal!80!black] coordinates {(0,1.36) (1,172.67) (2,175.07) (3,171.46)};
-\addplot+[fill=oceanCoral!85, draw=oceanCoral!80!black] coordinates {(0,1.44) (1,57.53) (2,55.99) (3,127.67)};
-\node[font=\tiny\bfseries, color=oceanCoral, anchor=south] at (axis cs:3.25, 145) {81.7$\times$};
-\node[font=\tiny\bfseries, color=oceanCoral, anchor=south] at (axis cs:2.25, 65) {19.8$\times$};
+\addplot+[fill=oceanDeep!35, draw=oceanDeep] coordinates {(0,2.75) (1,1110.78) (2,10430.41) (3,11333.30) (4,30557.90)};
+\addplot+[fill=oceanTeal!75, draw=oceanTeal!80!black] coordinates {(0,1.36) (1,175.07) (2,171.46) (3,211.86) (4,389.97)};
+\addplot+[fill=oceanCoral!85, draw=oceanCoral!80!black] coordinates {(0,1.44) (1,55.99) (2,127.67) (3,131.56) (4,229.29)};
+\node[font=\tiny\bfseries, color=oceanCoral, anchor=south] at (axis cs:2.24, 155) {81.7$\times$};
+\node[font=\tiny\bfseries, color=oceanCoral, anchor=south] at (axis cs:3.24, 160) {86.1$\times$};
+\node[font=\tiny\bfseries, color=oceanCoral, anchor=south] at (axis cs:4.24, 280) {133.3$\times$};
 \legend{$O(U)$ Linear (1T), $O(\log U)$ Bit-Exact (1T), $O(\log U)$ + Par.\ (16T)}
 \end{axis}
 
@@ -150,16 +152,16 @@
   axis lines*=left,
   legend style={at={(0.98,0.98)}, anchor=north east, draw=none, fill=white, fill opacity=0.85, font=\tiny, legend columns=1, row sep=-2pt},
 ]
-\addplot+[fill=oceanDeep!35, draw=oceanDeep] coordinates {(0,299) (1,301) (2,1435) (3,23300) (4,307) (5,235)};
-\addplot+[fill=oceanCoral!85, draw=oceanCoral!80!black] coordinates {(0,178) (1,187) (2,295) (3,4871) (4,306) (5,234)};
-\node[font=\tiny\bfseries, color=oceanCoral, anchor=south] at (axis cs:0.18, 195) {1.68$\times$};
-\node[font=\tiny\bfseries, color=oceanCoral, anchor=south] at (axis cs:2.18, 330) {4.86$\times$};
-\node[font=\tiny\bfseries, color=oceanCoral, anchor=south west] at (axis cs:3.04, 5200) {4.78$\times$};
-\node[font=\tiny, color=oceanDeep, anchor=south] at (axis cs:4.18, 335) {0.0\%};
+\addplot+[fill=oceanDeep!35, draw=oceanDeep] coordinates {(0,295) (1,297) (2,1442) (3,23108) (4,317) (5,238)};
+\addplot+[fill=oceanCoral!85, draw=oceanCoral!80!black] coordinates {(0,198) (1,207) (2,755) (3,12724) (4,318) (5,238)};
+\node[font=\tiny\bfseries, color=oceanCoral, anchor=south] at (axis cs:0.18, 215) {1.49$\times$};
+\node[font=\tiny\bfseries, color=oceanCoral, anchor=south] at (axis cs:2.18, 825) {1.91$\times$};
+\node[font=\tiny\bfseries, color=oceanCoral, anchor=south west] at (axis cs:3.04, 13400) {1.82$\times$};
+\node[font=\tiny, color=oceanDeep, anchor=south] at (axis cs:4.18, 345) {0.0\%};
 \legend{AT OFF, AT ON}
 \end{axis}
 
 \end{tikzpicture}
-\caption{Component-wise ablation isolating each verified mechanism across \textbf{E1--E4} (medians of $R{=}3\text{--}5$ trials). (a)~Return-Map Series Skip cuts reference time by $2.29\times$--$3.03\times$ at $p{\sim}10^{5}\text{--}10^{6}$ and $\approx 6{,}650\times^{\dagger}$ on \texttt{37-period\_6e10} (with $3.29\times$ parallel-jet gain at 16 threads); (b)~$O(\log U)$ indexing speeds up compressed MPA builds by $6.35\times$--$60.8\times$ single-threaded (100\% SHA-256 bit-identical) and up to $81.7\times$ with 16-thread parallel prefix construction; (c)~Return-Map Locator accelerates nested nucleus refinement by up to $11.5\times$ (\texttt{05-deep}) and solves $p{=}6.12{\times}10^{10}$ in $1.72$\,s (not shown; raw STMS infeasible) while adding zero overhead on non-RM \texttt{16-mini}; (d)~MPA-coupled AT accelerates FP64 GPU rendering by $1.61\times$--$1.68\times$ on deep \texttt{dex} minibrots (\texttt{15-m}, \texttt{16-m} at $1{,}000p$), $4.86\times$ on \texttt{38-AT} at $100p$ ($1280{\times}720$), and $4.78\times$ on 16-thread CPU at $1{,}000p$ ($1280{\times}720$), while incurring $0.00\%$ median overhead on AT-inactive W4 controls (\texttt{05-deep}, \texttt{34-ssss} at $100p$).}
+\caption{Component-wise ablation isolating each verified mechanism across \textbf{E1--E4} (medians of $R{=}3\text{--}5$ trials). (a)~Return-Map Series Skip cuts reference time by $2.29\times$--$3.03\times$ at $p{\sim}10^{5}\text{--}10^{6}$ (16 threads; $1.97\times$--$3.05\times$ at 1T), $\approx 6{,}650\times^{\dagger}$ on \texttt{37-period-6e10} (\texttt{rmL=1}), and $\approx 1.25{\times}10^{6}\times^{\dagger}$ on doubly nested \texttt{39-period-1e13} (\texttt{rmL=2}, $11.87\times$ over single-level RM; see \cref{tab:multilevel_bk}); (b)~$O(\log U)$ indexing speeds up compressed MPA builds by $5.58\times$--$78.4\times$ single-threaded (100\% SHA-256 bit-identical across 9/9 configurations) and up to $133.3\times$ with 16 threads at $U{=}93{,}825$ (\texttt{40-period-2e12}); (c)~Return-Map Locator accelerates nested nucleus refinement by up to $11.5\times$ (\texttt{05-deep}) and solves $p{=}6.12{\times}10^{10}$ in $1.72$\,s and $p{=}1.07{\times}10^{13}$ in $1.21$\,s (not shown; raw STMS infeasible) while adding zero overhead on non-RM \texttt{16-mini}; (d)~adaptive 106-bit MPA-coupled AT accelerates FP64 GPU rendering by $1.44\times$--$1.49\times$ on deep \texttt{dex} minibrots (\texttt{15-m}, \texttt{16-m} at $1{,}000p$), $1.91\times$ on \texttt{38-AT} at $100p$ ($1280{\times}720$), and $1.82\times$ on 16-thread CPU at $1{,}000p$ ($1280{\times}720$; $3.02\times$ at $640{\times}360$, $100p$), while incurring $0.00\%$ median overhead on AT-inactive W4 controls (\texttt{05-deep}, \texttt{34-ssss} at $100p$).}
 \label{fig:ablation}
 \end{figure*}

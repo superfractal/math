@@ -80,7 +80,7 @@ Over any commutative ring $R$, if $s_1 \cdot s_1^{-1} = 1$, then for any chunk l
 \end{theorem}
 
 \para{Alternative Considered}
-An earlier prototype parallelized only the inner convolution loop across degree indices $k = 0 \dots d$ via a spin barrier (commit \texttt{ec8ccc7}).
+An earlier prototype parallelized only the inner convolution loop across degree indices $k = 0 \dots d$ via a spin barrier.
 That approach incurs $O(p)$ synchronization barriers and scales poorly when $d \le 16$; chunk jet composition requires only $O(\log T)$ merge compositions across $T$ threads while preserving bit-exact results.
 
 \subsubsection{Hierarchical Promotion and Fast Series Composition}
@@ -215,7 +215,7 @@ Binary search over $\mathcal{U}$ achieves $O(\log U)$ latency with zero extra me
 \subsection{Return-Map Minibrot Locator}
 \label{sec:design:locator}
 
-To address \textbf{C4}, \texttt{MB2Locator::locateWithReturnMap} (commit \texttt{5c55229}) accelerates Newton and secant root-finding of $f_c^{[p]}(0) = 0$ by jumping across period sub-cycles using the return map and rescaling numerator/denominator pairs in \texttt{scaledDivByDD} and \texttt{scaledSecantQuotient} to prevent extended-exponent overflow.
+To address \textbf{C4}, \texttt{MB2Locator::locateWithReturnMap} accelerates Newton and secant root-finding of $f_c^{[p]}(0) = 0$ by jumping across period sub-cycles using the return map and rescaling numerator/denominator pairs in \texttt{scaledDivByDD} and \texttt{scaledSecantQuotient} to prevent extended-exponent overflow.
 
 \begin{theorem}[Return-Map Locator Correctness]
 \label{thm:locator}
@@ -254,12 +254,25 @@ Let $\Phi(z) = A z^2 + B\Delta c + q$ with $A, B$ from \eqref{eq:at_coeff} (\lea
   \item \emph{Exact $k$-step conjugacy and inverse recovery} (\leanid{at\_conjugacy\_step}, \leanid{at\_conjugacy\_iter}, \leanid{at\_recover\_iter}, \leanid{at\_invZCoeff\_complex}): for all $k \in \NN$, $A\,\Phi^{[k]}(0) = \mborbit{c_w}{0}{k}$; over any field with $A \neq 0$, $A^{-1}\mborbit{c_w}{0}{k} = \Phi^{[k]}(0)$; and over $\CC$, $\overline{A}/\norm{A}^2 = A^{-1}$.
   \item \emph{Validity radius absorption soundness} (\leanid{at\_radius\_absorption\_sound}): over any normed field with $\norm{a_0} > 0$, if $\norm{\Delta c} \le \Delta c_{\max}$ and $\norm{z_0}^2 \le \tau_{\mathrm{LA}}$, then both $\norm{z_0^2 + \Delta c} \le r_0$ and $\norm{a_0(z_0^2 + \Delta c) + b_0\Delta c} \le \varepsilon\norm{z_2}$.
   \item \emph{Escape radius equivalence} (\leanid{at\_escape\_radius\_equiv}): for $A \neq 0$ and $w = Az$, $\norm{z}^2 \le \tau_{\mathrm{LA}} \iff \norm{w}^2 \le \norm{A}^2 \tau_{\mathrm{LA}}$.
+  \item \emph{View-offset folding and GMP residual reconstruction} (\leanid{at\_view\_offset\_folding}, \leanid{at\_view\_offset\_conjugacy\_iter}, \leanid{at\_gmp\_residual\_reconstruct}): pre-folding $c_{w,\mathrm{view}} = AB\,\mathrm{off} + Aq$ yields $AB\,\Delta c_{\mathrm{pix}} + c_{w,\mathrm{view}} = AB(\Delta c_{\mathrm{pix}} + \mathrm{off}) + Aq$ and preserves exact $k$-step conjugacy for all $k \in \NN$; reconstructing $Z = z_{\mathrm{hi}} + (Z - z_{\mathrm{hi}})$ preserves $\Phi$ identically under \texttt{Fast} sync.
+  \item \emph{Analytic AT sensitivity and drift-guard soundness} (\leanid{hasDerivAt\_at\_conjugate\_param}, \leanid{at\_drift\_guard\_implies\_euclidean\_bound}): over any nontrivially normed field, $D_{k+1} = 2 w_k D_k + 1$ ($D_0 = 0$) equals $\frac{d}{dc_w} w_k$ (and $\frac{d}{d\Delta c_{\mathrm{pix}}} w_k = D_k AB$); over $\CC$, passing the Chebyshev guard $\norm{D}_\infty \le T\max(1,\norm{w}_\infty)$ ($T \ge 0$) implies $\norm{D}_2 \le \sqrt{2}\,T\max(1,\norm{w}_2)$.
+  \item \emph{Algebraic exactness of Dekker split EFT} (\leanid{dekker\_twoProd\_algebraic\_exact}, \leanid{dekker\_twoSqr\_algebraic\_exact}): over any commutative ring, any splits $a = a_{\mathrm{hi}} + a_{\mathrm{lo}}$, $b = b_{\mathrm{hi}} + b_{\mathrm{lo}}$ and estimate $p$ satisfy $p + e_{\mathrm{prod}} = ab$ and $p + e_{\mathrm{sqr}} = a^2$.
 \end{enumerate}
 \end{theorem}
 
+\para{Adaptive 106-bit Precision Hardening}
+While \cref{thm:at} is algebraically exact over $\CC$, naive binary64 evaluation of \eqref{eq:at_coeff} and $w_{k+1} = w_k^2 + c_w$ suffers three finite-precision failure modes on ultra-chaotic boundaries and reused references:
+(i)~53-bit rounding in $(a_0, b_0, z_2, q)$ perturbs $(A, B, c_w)$ before iteration starts;
+(ii)~under Reference Reuse ($\Delta c = \Delta c_{\mathrm{pix}} + \mathrm{off}$ with $\norm{\mathrm{off}} \gg \norm{\Delta c_{\mathrm{pix}}}$), adding $\Delta c_{\mathrm{pix}}$ to $\mathrm{off}$ in 53-bit arithmetic cancels significant digits of the pixel offset; and
+(iii)~chaotic-boundary trajectories with large Lyapunov sensitivity amplify 1-ULP binary64 rounding into macroscopic cycle drift over thousands of AT steps.
+To eliminate all three without forfeiting FP64 throughput on interior or smooth exterior pixels, \rffultra hardens FP64 AT with three mechanisms:
+(1)~\emph{106-bit EFT coefficient construction \& Euclidean norms}: \texttt{ATInfo::build} computes $(A, B, A^{-1}, Aq)$ in 106-bit extended-exponent double-word arithmetic (\texttt{dd\_dex}) directly from \texttt{MPATable}'s 106-bit root \texttt{HighPrecPA} and \texttt{MB2Reference}'s GMP residual array (\texttt{compressedArrayLo}), and evaluates $\norm{a_0}_2$, $\norm{b_0}_2$, $\norm{z_2}_2$ using exact Euclidean norms matching \cref{thm:at} directly;
+(2)~\emph{exact view-offset folding}: \texttt{ATInfo::updateForView} folds the high-precision GMP viewport offset $\mathrm{off}_{\mathrm{DD}}$ once per frame into $c_{w,\mathrm{view}} = A B\,\mathrm{off}_{\mathrm{DD}} + A q$ in 106-bit arithmetic, so each pixel evaluates $c_w = A B\,\Delta c_{\mathrm{pix}} + c_{w,\mathrm{view}}$ with zero $\Delta c_{\mathrm{pix}} + \mathrm{off}$ cancellation; and
+(3)~\emph{derivative-guarded adaptive FP64$\to$106-bit DD escalation}: Stage~1 iterates $w_{k+1} = w_k^2 + c_w$ in native FP64 while tracking the complex parameter derivative $D_{k+1} = 2 w_k D_k + 1$ ($D_0 = 0$) in FP32; whenever $\norm{D_k}_\infty / \max(1, \norm{w_k}_\infty) > 2^{24}$ (indicating potential loss of $\ge 24$ bits of binary64 accuracy), the pixel re-runs from $w_0 = 0$ in a Stage-2 106-bit EFT double-double loop (\texttt{at\_step\_dd}).
+
 \para{Alternative Considered}
-Constructing an independent BLA-based AT table alongside MPA would duplicate host memory and build time.
-Absorbing $r = 0$ and $r = p - 1$ directly from the existing top-level MPA entry takes $O(1)$ time and automatically disables AT on non-minibrot views with zero overhead.
+Constructing an independent BLA-based AT table alongside MPA would duplicate host memory and build time, while running every pixel unconditionally in 106-bit double-double arithmetic would penalize non-chaotic minibrot interiors by $\approx 8\times$--$15\times$.
+Absorbing $r = 0$ and $r = p - 1$ directly from the existing top-level MPA entry takes $O(1)$ time, automatically disables AT on non-minibrot views with zero overhead, and restricts 106-bit EFT execution strictly to high-sensitivity chaotic pixels.
 
 \subsection{Summary of Design Choices and Alternatives}
 \label{sec:design:summary}

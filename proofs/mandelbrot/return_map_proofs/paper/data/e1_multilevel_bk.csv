@@ -1,0 +1,3 @@
+loc,log_zoom,period,rm_levels,nobk_period_match,gmp_ips,gmp_proj_sec,gmp_proj_days,rm1_ms_med,rm1_ms_iqr,nobk16_ms_med,nobk16_ms_iqr,ultra16_ms_med,ultra16_ms_iqr,bk_multilevel_gain,par_jet_gain,nobk_srpc_units,ultra_srpc_units,srpc_reduction,nobk_mpa_bytes,ultra_mpa_bytes,mpa_mem_reduction,nobk_mpa_ms_16t,ultra_mpa_ms_16t,mpa_build_gain
+39-period-1e13.rfl,118.33,10718669950800,2,True,7442547.6,1440188.3,16.67,4725.8548,158.5956,13722.1562,300.1785,1155.8256,107.9462,11.8722,4.0887,4036200,23238,173.69,4058719376,82841648,48.99,6950.2811,74.1378,93.75
+40-period-2e12.rfl,124.205,2760290446160,2,True,7615376.8,362462.8,4.2,6122.8448,111.5306,5368.8523,265.2805,2541.2817,39.0521,2.1127,2.4094,1039409,93826,11.08,1102261944,165417192,6.66,1872.3329,229.2892,8.17

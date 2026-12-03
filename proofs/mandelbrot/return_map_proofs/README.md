@@ -6,8 +6,8 @@ Machine-checked **Lean 4 + Mathlib** proofs (`RmProofs/`) and the companion **AC
 
 - **Toolchain:** Lean `v4.37.0-rc1` + Mathlib (`lakefile.toml`, `relaxedAutoImplicit = false`, `weak.linter.mathlibStandardSet = true`)
 - **Full build:** `lake build` — 4,387 jobs, **0 errors**, **0 Mathlib linter warnings**, **0 `sorry`**
-- **Proof size:** **3,247 lines**, **149 `theorem` declarations** backing **11 main theorems** via **53 individually audited theorems and lemmas** (all 53 verified via `lean_verify` with `scan_source = true`: `trust: "standard"`, `non_standard_axioms: []`, `warnings: []`, using only `propext`, `Classical.choice`, and `Quot.sound`)
-- **Non-vacuity:** Concrete `ℕ`, `ℚ`, and `ℝ` instantiations in `RmProofs/Audit.lean`
+- **Proof size:** **3,464 lines**, **159 `theorem` declarations** backing **11 main theorems** via **60 individually audited theorems and lemmas** (all 60 verified via `lean_verify` with `scan_source = true`: `trust: "standard"`, `non_standard_axioms: []`, `warnings: []`, using only `propext`, `Classical.choice`, and `Quot.sound`)
+- **Non-vacuity:** Concrete `ℕ`, `ℚ`, `ℝ`, and `ℂ` instantiations in `RmProofs/Audit.lean`
 
 ### Covered Subsystems (Tier 1 + Blocks A–D)
 
@@ -21,15 +21,15 @@ Machine-checked **Lean 4 + Mathlib** proofs (`RmProofs/`) and the companion **AC
 | `RmProofs/MPACompression.lean` | **Block A:** $O(\log U)$ SRPC `pull`/`rebase`/`generateCompressionInfo` equivalence, `PAGenerator::merge` soundness & level guard | 11 |
 | `RmProofs/SafetyGuards.lean` | **Block B:** Tier-2 runtime safety guards (`innerFpgBound ≤ 0.5`, direct SRPC relative deviation, jump-crossing factor-2 updates) | 5 |
 | `RmProofs/MinibrotLocator.lean` | **Block C:** Analytic parameter derivative $\frac{d}{dc} f_c^{[p]}(0) = B_p$, return-map jumps, scaled Newton & secant invariance/exactness | 6 |
-| `RmProofs/ApproximationTransform.lean` | **Block D:** Coupling RFF's `PERTURBATION_REQ = 2` MPA tables to Approximation Transform (AT), $k$-step conjugacy, inverse recovery & escape-radius equivalence | 7 |
-| `RmProofs/Audit.lean` | Concrete non-vacuity checks over `ℕ`, `ℚ`, `ℝ` | — |
+| `RmProofs/ApproximationTransform.lean` | **Block D:** Coupling RFF's `PERTURBATION_REQ = 2` MPA tables to Approximation Transform (AT), $k$-step conjugacy, inverse recovery, escape-radius equivalence, Reference-Reuse view-offset folding, GMP residual reconstruction, analytic AT derivative guard soundness & Dekker split algebraic exactness | 17 |
+| `RmProofs/Audit.lean` | Concrete non-vacuity checks over `ℕ`, `ℚ`, `ℝ`, `ℂ` | — |
 
 > **Explicit Scope Exclusions:** GPU Tile-Local Series Approximation, post-reference Minibrot Period Prediction, and heuristic build/promotion triggers are excluded from this formal verification artifact.
 
 ## Manuscript (`paper/`)
 
 - `paper/main.tex` — ACM SIGPLAN 10pt two-column LaTeX source (sections in `paper/sections/`, TikZ diagrams in `paper/figures/`, verified bibliography in `paper/references.bib`)
-- `paper/main.pdf` — Compiled draft manuscript (note: rebuild via `latexmk` after editing `paper/sections/`; Evaluation §5 contains explicit `[TBD]` slots awaiting controlled desktop multi-run measurements, and Appendix A provides the complete 53-entry Lean-to-C++ traceability table)
+- `paper/main.pdf` — Compiled manuscript (rebuild via `latexmk` after editing `paper/sections/`; Appendix A provides the complete 60-entry Lean-to-C++/GLSL traceability table)
 
 ## Building
 

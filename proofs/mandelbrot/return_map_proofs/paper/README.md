@@ -1,6 +1,6 @@
 # LaTeX Manuscript: Verified Return-Map Series Skip and Logarithmic Multi-Periodic Compression
 
-This directory contains the ACM SIGPLAN 10pt two-column LaTeX draft corresponding to the 11 main theorems (53 individually audited Lean 4 theorems and lemmas across 149 declarations) in `../RmProofs/` (Tier 1 + Blocks A--D, excluding GPU Tile-Local SA and period-prediction heuristics).
+This directory contains the ACM SIGPLAN 10pt two-column LaTeX draft corresponding to the 11 main theorems (60 individually audited Lean 4 theorems and lemmas across 159 declarations) in `../RmProofs/` (Tier 1 + Blocks A--D, excluding GPU Tile-Local SA and period-prediction heuristics).
 
 ## Structure
 
@@ -16,7 +16,7 @@ This directory contains the ACM SIGPLAN 10pt two-column LaTeX draft correspondin
 - `sections/05_evaluation.tex` — Desktop evaluation protocol with explicit `\tbd{...}` slots for controlled measurements (`E1--E5`)
 - `sections/06_related.tex` — Methodologically grouped related work + comparison table
 - `sections/07_conclusion.tex` — Conclusion, limitations, acknowledgments, and artifact availability
-- `sections/appendix_theorems.tex` — Full 53-entry (11 main theorems) Lean-to-C++ traceability table
+- `sections/appendix_theorems.tex` — Full 60-entry (11 main theorems) Lean-to-C++/GLSL traceability table
 
 ## Building the PDF
 

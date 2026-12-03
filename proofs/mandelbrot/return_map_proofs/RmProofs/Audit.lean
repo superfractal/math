@@ -174,4 +174,31 @@ example :
 example : ‖(1 / 2 : ℝ)‖ ^ 2 ≤ 1 ↔ ‖(3 : ℝ) * (1 / 2 : ℝ)‖ ^ 2 ≤ ‖(3 : ℝ)‖ ^ 2 * 1 :=
   at_escape_radius_equiv (3 : ℝ) (1 / 2 : ℝ) (laThreshold := 1) (by norm_num)
 
+/-- Concrete check of Block D (Theorem D4b): folded view-offset conjugacy over `ℚ` at `k = 3`. -/
+example :
+    let viewRefC : ℚ := 3 * 2 * (1 / 11) + 3 * (1 / 5)
+    3 * (atQuadStep (3 : ℚ) 2 (1 / 5) ((1 / 7 : ℚ) + 1 / 11))^[3] 0 =
+      mbOrbit (3 * 2 * (1 / 7 : ℚ) + viewRefC) 0 3 :=
+  at_view_offset_conjugacy_iter (3 : ℚ) 2 (1 / 5) (1 / 11) (1 / 7) 3
+
+/-- Concrete check of Block D (Theorem D5a): analytic AT parameter derivative at `k = 3`. -/
+example :
+    let cw : ℝ := 3 * 2 * (1 / 7) + (3 * 2 * (1 / 11) + 3 * (1 / 5))
+    HasDerivAt (fun x : ℝ ↦ mbOrbit x 0 3) (atDeriv cw 3) cw ∧
+    HasDerivAt (fun x : ℝ ↦ mbOrbit (3 * 2 * x + (3 * 2 * (1 / 11) + 3 * (1 / 5))) 0 3)
+      (atDeriv cw 3 * (3 * 2)) (1 / 7 : ℝ) :=
+  hasDerivAt_at_conjugate_param (3 : ℝ) 2 (1 / 5) (1 / 11) (1 / 7) 3
+
+/-- Concrete check of Block D (Theorem D5b): Chebyshev-to-Euclidean drift guard over `ℂ`. -/
+example : ‖(⟨3, 4⟩ : ℂ)‖ ≤ Real.sqrt 2 * 4 * max 1 ‖(⟨1, 0⟩ : ℂ)‖ :=
+  at_drift_guard_implies_euclidean_bound ⟨3, 4⟩ ⟨1, 0⟩ (T := 4) (by norm_num)
+    (by simp only [atChebNorm]; norm_num)
+
+/-- Concrete check of Block D (Theorem D6a): Dekker split algebraic exactness over `ℚ`. -/
+example :
+    (1 : ℚ) + (((((1 : ℚ) * (1 : ℚ) - 1) + 1 * (3 / 10)) + (1 / 10) * 1) + (1 / 10) * (3 / 10)) =
+      (11 / 10 : ℚ) * (13 / 10) :=
+  dekker_twoProd_algebraic_exact (11 / 10 : ℚ) 1 (1 / 10) (13 / 10) 1 (3 / 10) 1
+    (by norm_num) (by norm_num)
+
 end RmProofs.Audit

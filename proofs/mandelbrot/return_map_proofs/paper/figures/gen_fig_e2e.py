@@ -34,10 +34,10 @@ labels = [
     "05-deep\n(W4, FP32)",
     "34-ssss\n(W4, FP32)",
 ]
-# Updated after direct E2E measurement (ms, median of R=3..5 warmed trials)
-base_ms = [249.0, 414.0, 1666.0, 322.0, 6938516.0, 296.0, 146.0]
-noat_ms = [256.0, 424.0, 1517.0, 200.0, 1591.0, 261.0, 152.0]
-full_ms = [182.0, 355.0, 382.0, 218.0, 1538.0, 261.0, 152.0]
+# Updated after direct E2E measurement with adaptive 106-bit EFT AT (ms, median of R=3..5 warmed trials)
+base_ms = [252.0, 419.0, 1688.0, 322.0, 6938516.0, 296.0, 146.0]
+noat_ms = [259.0, 417.0, 1524.0, 200.0, 1591.0, 261.0, 152.0]
+full_ms = [188.0, 364.0, 833.0, 218.0, 1538.0, 261.0, 152.0]
 
 x = np.arange(len(labels))
 w = 0.26

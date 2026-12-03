@@ -3,11 +3,14 @@ Copyright (c) 2026 RFF_Ultra Contributors. All rights reserved.
 Released under the GNU General Public License v3.0 or later.
 Authors: RFF_Ultra Contributors
 -/
+import Mathlib.Analysis.Calculus.Deriv.Comp
+import Mathlib.Analysis.Calculus.Deriv.Mul
 import Mathlib.Analysis.Complex.Basic
 import Mathlib.Tactic.FieldSimp
 import Mathlib.Tactic.Linarith
 import Mathlib.Tactic.Positivity
 import Mathlib.Tactic.Ring
+import RmProofs.MinibrotLocator
 import RmProofs.ReturnMap
 
 /-!
@@ -150,5 +153,161 @@ theorem at_escape_radius_equiv (A z : K) {laThreshold : ℝ} (hA : A ≠ 0) :
   exact (mul_le_mul_iff_right₀ hA2).symm
 
 end ATRadiusBounds
+
+section ATHardening
+
+section ATViewOffsetFolding
+
+variable {R : Type*} [CommRing R]
+
+/-- **Theorem D4a (Reference-Reuse view-offset folding identity)**:
+Matches `ATInfo::updateForView` (`ATInfo.hpp` L355) and `ATInfo::initializePixel` (`ATInfo.hpp`
+L435): pre-folding the reference-reuse viewport offset `off` once per frame into
+`viewRefC = cCoeff * off + refC` makes per-pixel evaluation `cCoeff * dcPix + viewRefC`
+algebraically identical to `A * B * (dcPix + off) + A * q`, eliminating `dcPix + off` cancellation
+in finite precision. -/
+theorem at_view_offset_folding (A B q off dcPix : R) :
+    let cCoeff := A * B
+    let refC := A * q
+    let viewRefC := cCoeff * off + refC
+    cCoeff * dcPix + viewRefC = A * B * (dcPix + off) + A * q := by
+  dsimp only
+  ring
+
+/-- **Theorem D4b (Iterated `k`-step conjugacy with folded view offset)**:
+Combining Theorem D2b with Theorem D4a shows that iterating `mbOrbit` with the folded per-pixel
+parameter `cCoeff * dcPix + viewRefC` tracks `A * (atQuadStep A B q (dcPix + off))^[k] 0`
+identically for every step count `k : ℕ`. -/
+theorem at_view_offset_conjugacy_iter (A B q off dcPix : R) (k : ℕ) :
+    let viewRefC := A * B * off + A * q
+    A * (atQuadStep A B q (dcPix + off))^[k] 0 =
+      mbOrbit (A * B * dcPix + viewRefC) 0 k := by
+  dsimp only
+  rw [at_view_offset_folding A B q off dcPix]
+  exact at_conjugacy_iter A B q (dcPix + off) k
+
+/-- **Theorem D4c (Exact GMP residual reconstruction under `Fast` sync)**:
+Matches `MB2ReferenceGenerator::syncReference` (`MB2ReferenceGenerator.hpp` L440–454) and
+`ATInfo::build` (`ATInfo.hpp` L275–278): storing the exact residual `zLo = zExact - zHi` alongside
+an unaltered low-precision `zHi` reconstructs the exact full-period quadratic AT map
+`atQuadStep` without modifying `zHi` for non-AT code paths. -/
+theorem at_gmp_residual_reconstruct (a₀ b₀ zPrevHi zPrevExact qHi qExact dc z₀ : R) :
+    let zPrevLo := zPrevExact - zPrevHi
+    let qLo := qExact - qHi
+    let z₂ := 2 * (zPrevHi + zPrevLo)
+    let q := qHi + qLo
+    let A := a₀ * z₂
+    let B := A + (b₀ * z₂ + 1)
+    atQuadStep A B q dc z₀ =
+      atQuadStep (a₀ * (2 * zPrevExact)) (a₀ * (2 * zPrevExact) + (b₀ * (2 * zPrevExact) + 1))
+        qExact dc z₀ := by
+  simp only [atQuadStep]
+  ring
+
+/-- **Theorem D6a (Algebraic exactness of Dekker Veltkamp-split `TwoProd`)**:
+Matches `dd_two_prod` (`pc/shaders/include/dd.glsl` L36–49): for any splitting `a = aHi + aLo`,
+`b = bHi + bLo` and any product estimate `p`, the Dekker error word
+`e = (((aHi * bHi - p) + aHi * bLo) + aLo * bHi) + aLo * bLo` satisfies `p + e = a * b`. -/
+theorem dekker_twoProd_algebraic_exact (a aHi aLo b bHi bLo p : R)
+    (ha : aHi + aLo = a) (hb : bHi + bLo = b) :
+    p + ((((aHi * bHi - p) + aHi * bLo) + aLo * bHi) + aLo * bLo) = a * b := by
+  rw [← ha, ← hb]
+  ring
+
+/-- **Theorem D6b (Algebraic exactness of shared-split `TwoSqr` in `at_step_dd`)**:
+Matches `dd_two_sqr` (`dd.glsl` L51–62) and `at_step_dd` (`utils_perturbation_fp64.glsl` L371–408):
+for any splitting `a = aHi + aLo` and square estimate `p`, the residual
+`e = ((aHi * aHi - p) + (2 * aHi) * aLo) + aLo * aLo` satisfies `p + e = a ^ 2`. -/
+theorem dekker_twoSqr_algebraic_exact (a aHi aLo p : R) (ha : aHi + aLo = a) :
+    p + (((aHi * aHi - p) + (2 * aHi) * aLo) + aLo * aLo) = a ^ 2 := by
+  rw [← ha]
+  ring
+
+end ATViewOffsetFolding
+
+section ATDerivativeGuard
+
+/-- Parameter derivative recurrence `D₀ = 0`, `D_{k+1} = 2 * w_k * D_k + 1` tracked in Stage-1 AT
+(`ATInfo.hpp` L449–476, `utils_perturbation_fp64.glsl` L228–235). -/
+def atDeriv {R : Type*} [CommRing R] (cw : R) : ℕ → R
+  | 0 => 0
+  | k + 1 => 2 * mbOrbit cw 0 k * atDeriv cw k + 1
+
+/-- `atDeriv cw k` coincides identically with `orbitB cw 0 0 k`. -/
+theorem atDeriv_eq_orbitB {R : Type*} [CommRing R] (cw : R) (k : ℕ) :
+    atDeriv cw k = orbitB cw 0 0 k := by
+  induction k with
+  | zero => rfl
+  | succ k ih => simp only [atDeriv, orbitB, ih]
+
+/-- **Theorem D5a (Exact analytic parameter derivative of the AT conjugate orbit)**:
+Over any nontrivially normed field `K` (including `ℂ`), the Stage-1 sensitivity recurrence
+`atDeriv cw k` equals the exact analytic derivative `d/dc_w (w_k(c_w))`, and with respect to
+pixel offset `dcPix` the chain rule yields `d/d(dcPix) w_k = atDeriv cw k * (A * B)`. -/
+theorem hasDerivAt_at_conjugate_param {K : Type*} [NontriviallyNormedField K]
+    (A B q off dcPix : K) (k : ℕ) :
+    let cw := A * B * dcPix + (A * B * off + A * q)
+    HasDerivAt (fun x : K ↦ mbOrbit x 0 k) (atDeriv cw k) cw ∧
+    HasDerivAt (fun x : K ↦ mbOrbit (A * B * x + (A * B * off + A * q)) 0 k)
+      (atDeriv cw k * (A * B)) dcPix := by
+  intro cw
+  have hcw : HasDerivAt (fun x : K ↦ mbOrbit x 0 k) (atDeriv cw k) cw := by
+    rw [atDeriv_eq_orbitB]
+    exact hasDerivAt_mbOrbit_param cw k
+  refine ⟨hcw, ?_⟩
+  have haff : HasDerivAt (fun x : K ↦ A * B * x + (A * B * off + A * q)) (A * B) dcPix := by
+    have hmul : HasDerivAt (fun x : K ↦ A * B * x) (A * B * 1) dcPix :=
+      (hasDerivAt_id dcPix).const_mul (A * B)
+    rw [mul_one] at hmul
+    exact hmul.add_const (A * B * off + A * q)
+  exact HasDerivAt.comp dcPix hcw haff
+
+/-- Chebyshev (`L∞`) complex magnitude `max |Re z| |Im z|` used by the fast FP32 drift guard
+(`ATInfo.hpp` L467–470, `utils_perturbation_fp64.glsl` L222–225). -/
+noncomputable def atChebNorm (z : ℂ) : ℝ :=
+  max |z.re| |z.im|
+
+theorem atChebNorm_le_norm (z : ℂ) : atChebNorm z ≤ ‖z‖ :=
+  max_le (Complex.abs_re_le_norm z) (Complex.abs_im_le_norm z)
+
+theorem norm_le_sqrt_two_mul_atChebNorm (z : ℂ) : ‖z‖ ≤ Real.sqrt 2 * atChebNorm z := by
+  set m := atChebNorm z
+  have hm_nonneg : 0 ≤ m := le_trans (abs_nonneg z.re) (le_max_left _ _)
+  have hre : |z.re| ≤ m := le_max_left _ _
+  have him : |z.im| ≤ m := le_max_right _ _
+  have hre2 : z.re ^ 2 ≤ m ^ 2 := by
+    rw [← sq_abs z.re]
+    nlinarith [abs_nonneg z.re]
+  have him2 : z.im ^ 2 ≤ m ^ 2 := by
+    rw [← sq_abs z.im]
+    nlinarith [abs_nonneg z.im]
+  have hnorm_sq : ‖z‖ ^ 2 = z.re ^ 2 + z.im ^ 2 := by
+    rw [Complex.sq_norm, Complex.normSq_apply, sq, sq]
+  have hsq2 : (Real.sqrt 2 * m) ^ 2 = 2 * m ^ 2 := by
+    rw [mul_pow, Real.sq_sqrt (by norm_num : (0 : ℝ) ≤ 2)]
+  have hle_sq : ‖z‖ ^ 2 ≤ (Real.sqrt 2 * m) ^ 2 := by
+    linarith
+  have hrhs_nonneg : 0 ≤ Real.sqrt 2 * m := mul_nonneg (Real.sqrt_nonneg 2) hm_nonneg
+  nlinarith [norm_nonneg z]
+
+/-- **Theorem D5b (Soundness of the Chebyshev FP32 drift guard vs. Euclidean sensitivity)**:
+Matches `ATInfo.hpp` L467–470 and `at_drift_exceeded` (`utils_perturbation_fp64.glsl` L222–225):
+whenever the fast `L∞` guard `atChebNorm D ≤ T * max 1 (atChebNorm w)` passes (for `T ≥ 0`,
+e.g. `T = 2^24`), the exact complex Euclidean parameter derivative obeys
+`‖D‖ ≤ √2 * T * max 1 ‖w‖`. -/
+theorem at_drift_guard_implies_euclidean_bound (D w : ℂ) {T : ℝ}
+    (hT : 0 ≤ T) (hguard : atChebNorm D ≤ T * max 1 (atChebNorm w)) :
+    ‖D‖ ≤ Real.sqrt 2 * T * max 1 ‖w‖ := by
+  have hw : max 1 (atChebNorm w) ≤ max 1 ‖w‖ := max_le_max_left 1 (atChebNorm_le_norm w)
+  have h1 : atChebNorm D ≤ T * max 1 ‖w‖ :=
+    le_trans hguard (mul_le_mul_of_nonneg_left hw hT)
+  calc ‖D‖
+      ≤ Real.sqrt 2 * atChebNorm D := norm_le_sqrt_two_mul_atChebNorm D
+    _ ≤ Real.sqrt 2 * (T * max 1 ‖w‖) := mul_le_mul_of_nonneg_left h1 (Real.sqrt_nonneg 2)
+    _ = Real.sqrt 2 * T * max 1 ‖w‖ := by ring
+
+end ATDerivativeGuard
+
+end ATHardening
 
 end RmProofs

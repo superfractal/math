@@ -89,11 +89,11 @@ ax.set_ylabel("Locate Time (ms, log)")
 ax.set_title("(c) E3: Minibrot Locator")
 ax.legend(loc="upper left")
 
-# (d) E4 MPA-Coupled AT
+# (d) E4 MPA-Coupled Adaptive 106-bit AT
 ax = axs[1, 1]
 lbl4 = ["15-m\nGPU 1kp", "16-m\nGPU 1kp", "38-AT\nGPU 100p", "38-AT\nCPU 1kp", "05-dp\nW4 100p", "34-ss\nW4 100p"]
-off4 = [299, 301, 1435, 23300, 307, 235]
-on4 = [178, 187, 295, 4871, 306, 234]
+off4 = [295, 297, 1442, 23108, 317, 238]
+on4 = [198, 207, 755, 12724, 318, 238]
 x = np.arange(len(lbl4))
 ax.bar(x - w2/2, off4, w2, label="AT OFF", color="#9FB3BE", edgecolor="#264653", lw=0.6)
 ax.bar(x + w2/2, on4, w2, label="AT ON", color="#E76F51", edgecolor="#A8432A", lw=0.6)
